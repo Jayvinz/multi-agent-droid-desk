@@ -4,7 +4,9 @@ All notable changes to this skill are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-05
+
+Runnable docs, a complete listing, and `run --json` that a script can parse.
 
 ### Added
 
@@ -16,10 +18,32 @@ All notable changes to this skill are documented here. The format follows
   is self-describing outside the skill folder.
 - READMEs gained a 512px icon, a one-line positioning statement, and three install paths
   (one-click agent instruction, WorkBuddy GUI, manual) plus a verification step.
+- `run --json` now emits exactly one summary object on stdout, after the work finishes, carrying
+  `{ok, lease, device, held_sec, outcome, rc}`. The wrapped command's stdout moves to stderr
+  rather than being discarded. This also disambiguates "could not acquire" from "the command
+  exited 4", which both surface as exit 4 otherwise.
+- `references/patterns.md` gained a snippet showing how to branch on a failed acquire versus a
+  failed command using the `rc` field.
+
+### Changed
+
+- Documentation variable for the script path is `$DROID`, not `$LEASE`. It held a path, but sat
+  next to `--lease <id>` in every example, and two different things sharing a word is a trap in
+  copy-paste docs. `$LID` and `--lease <id>` keep the ids.
+- `maintain --kind` is optional at parse time and validated at run time, because `--cancel`
+  never read it. Cancelling a barrier no longer demands a flag it cannot influence.
+- `references/patterns.md` stopped repeating `SKILL.md`. Two overlapping troubleshooting trees
+  and a third copy of the disconnect rules were merged into one exit-code table, and the file
+  now states the split: `SKILL.md` carries the rules, it carries recipes and rationale.
 
 ### Fixed
 
+- `references/patterns.md` read `["lease_id"]` from `acquire --json`; the key is `lease`. Every
+  reader who copied that line got a `KeyError`.
+- Pattern 1 nested `desk.py run` inside a lease it already held, deadlocking against itself
+  (`QUEUED ... TIMEOUT`) because two exclusive leases conflict even within one agent.
 - The English README was titled `Multi-Droid Agent Desk`, a name that lost the rename.
+- `SKILL.md` claimed 16 subcommands; there are 17.
 - `build_skillhub.py` now fails when `display_name`, `display_name_en`, `description_zh`,
   `description_en` or `author` is missing, so a future edit cannot silently ship a nameless
   listing. Verified by deleting all five and confirming six failures.

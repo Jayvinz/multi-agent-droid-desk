@@ -5,7 +5,7 @@ display_name_en: Multi-Agent Droid Desk
 description: Coordinate multiple agents that share Android devices over adb, using a lease registry kept on the device itself, and assign devices from a pool when any of several will do - take a free one, keep the same device for the same agent across tasks, and queue only when every member is taken. Use before touching a device at all, including adb install/push/pull, logcat or dumpsys loops, screencap, UI automation, appium, uiautomator, frida tracing, force-stop, settings and permission changes, plus reboot, shutdown, remount, and wipe. Take the lease even when only one agent is working - a skipped lease blocks nobody, and one costs a single short line. Trigger on 设备被占用, 排队用设备, 独占设备, 谁在用这台设备, 哪台设备空着, 分配一台设备, 指定设备, 重启设备, device lease, device pool, which device is free. Skip only for host-only work such as gradle, git, or editing source.
 description_zh: 开发期多个 agent 共用 Android 设备时的秩序层：设备端登记簿、排他占用、心跳保活、按池分配与跨池排队、崩溃自动回收、重启前的全局闸门。占用一台、排队等空闲、保留同一台给同一个 agent，都在一次命令里。
 description_en: Ordering layer for several agents sharing Android devices during development - on-device registry, exclusive occupancy, heartbeat keepalive, pool-based assignment with cross-pool queueing, crash reclaim, and a maintenance barrier before reboots.
-version: 1.3.0
+version: 1.4.0
 author: "Jayvinz"
 license: MIT
 tags:

@@ -100,9 +100,11 @@ def discover_user():
         # stores that display form. slug = frontmatter name (the directory-ish
         # key); overrideKey always uses the slug.
         slug = fm.get("name") or d.name
-        shown = fm.get("display_name") or slug
+        declared = fm.get("display_name")
+        shown = declared or slug
         out.append({
             "name": shown,
+            "declared_display_name": bool(declared),
             "slug": slug,
             "filePath": win(d / "SKILL.md"),
             "description": fm.get("description", ""),
@@ -136,8 +138,10 @@ def discover_builtin():
             if slug in seen:
                 continue
             seen.add(slug)
+            declared = fm.get("display_name")
             out.append({
-                "name": fm.get("display_name") or slug,
+                "name": declared or slug,
+                "declared_display_name": bool(declared),
                 "slug": slug,
                 "filePath": win(ver / "SKILL.md"),
                 "description": fm.get("description", ""),
@@ -169,11 +173,16 @@ def compute_signature(dirs, files):
 def build():
     old = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.is_file() else {}
 
-    # Preserve user-set switches: a cache rebuild must not silently re-enable
-    # a skill the user disabled, nor drop their override. Display names are the
-    # host's business (it title-cases some, uses display_name for others), so
-    # when an entry was already cached, keep the name it had rather than
-    # second-guessing the derivation.
+    # Preserve user-set switches: a cache rebuild must not silently re-enable a
+    # skill the user disabled, nor drop their override.
+    #
+    # Names used to be preserved too, on the theory that the host derives them
+    # in ways we cannot reproduce. That theory cost us: a skill that gained a
+    # `display_name` kept its stale Latin slug forever, because the old name was
+    # preferred over the freshly parsed one. So the rule is now inverted — a
+    # declared `display_name` always wins — and the old name is only kept when
+    # the skill declares none, which is exactly when we would otherwise be
+    # guessing.
     prev_by_key = {}
     prev_by_path = {}
     for r in old.get("results", []):
@@ -192,7 +201,7 @@ def build():
     for e in results:
         p = prev_by_path.get(e["filePath"]) or prev_by_key.get(e.get("overrideKey"))
         if p:
-            if p.get("name"):
+            if p.get("name") and not e.get("declared_display_name"):
                 e["name"] = p["name"]
             e["disable"] = p.get("disable", False)
             e["disableModelInvocation"] = p.get("disableModelInvocation", False)
@@ -260,6 +269,12 @@ def main():
     if args.dry_run:
         print("\ndry-run: nothing written")
         return 0
+
+    # declared_display_name is bookkeeping for the merge above; the host has no
+    # such field, so strip it before writing or the cache carries keys the
+    # original never had.
+    for r in new["results"]:
+        r.pop("declared_display_name", None)
 
     CACHE.write_text(json.dumps(new, ensure_ascii=False, separators=(",", ":")),
                      encoding="utf-8")
