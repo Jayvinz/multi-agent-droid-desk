@@ -4,13 +4,45 @@ All notable changes to this skill are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-05
+
+Renamed from `android-device-lease` to `multi-droid-desk`. The old name described one mechanism
+(leases) but the skill also owns queueing, crash reclaim, maintenance gating and the
+`doctor`/`watch`/`log` surface — it manages shared desks during development, not just a lease
+ledger. Chinese name: **多机工位**.
+
+### Changed
+
+- Skill, repository and package name: `multi-droid-desk`; main script `lease.py` → `desk.py`.
+- On-device registry moved to `/data/local/tmp/.multi-droid-desk`.
+- Environment variable `ANDROID_DEVICE_LEASE` → `MULTI_DROID_DESK`.
+- Positioning in the metadata description now says *ordering layer for multiple agents sharing
+  Android devices during development*, instead of *lease arbitration*.
+
+### Added
+
+- `doctor` warns when a pre-1.1 registry at `/data/local/tmp/.android-agent-lease` still holds a
+  live lease, so a rename cannot leave a device invisibly occupied. Migration is reported, never
+  performed silently: adopting the old directory automatically would let two path conventions
+  race for the same device.
+
+### Migration
+
+Breaking for anything pinned to the old names. On each device:
+
+```bash
+rm -rf ~/.workbuddy/skills/android-device-lease
+adb -s <serial> shell rm -rf /data/local/tmp/.android-agent-lease
+python ~/.workbuddy/skills/multi-droid-desk/scripts/desk.py doctor
+```
+
 ## [1.0.0] - 2026-12-05
 
 First public release.
 
 ### Added
 
-- Device-side lease registry at `/data/local/tmp/.android-agent-lease`, shared by every agent
+- Device-side lease registry at `/data/local/tmp/.multi-droid-desk`, shared by every agent
   that can `adb` into the device. Mutual exclusion via atomic `mkdir`, so no daemon or
   host-side lock file is needed.
 - Two contention classes: `exclusive` (`interactive`, `analysis`, `exclusive`) and `concurrent`
@@ -37,7 +69,7 @@ First public release.
 - `scripts/build_skillhub.py`, a single build entry point that validates the package the way
   SkillHub does (single-line description, `agent_created`, version agreement, icon size and
   shape, reachable bundled paths, compilable scripts) and emits a byte-reproducible zip with
-  the required `android-device-lease/` root layout.
+  the required `multi-droid-desk/` root layout.
 - GitHub Actions CI: validation on pull requests, build plus reproducibility and runtime
   smoke test on `main`, and a release with the uploadable zip and its SHA-256 on `v*.*.*` tags.
 

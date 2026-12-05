@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a SkillHub-uploadable zip for android-device-lease.
+"""Build a SkillHub-uploadable zip for multi-droid-desk.
 
 Validates the skill package, then writes a deterministic zip whose top level is
 the skill directory. Intended to be the single build entry point locally and in
@@ -29,8 +29,8 @@ import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SKILL_DIR = REPO_ROOT / "android-device-lease"
-SKILL_NAME = "android-device-lease"
+SKILL_DIR = REPO_ROOT / "multi-droid-desk"
+SKILL_NAME = "multi-droid-desk"
 DIST = REPO_ROOT / "dist"
 
 # Mirrors the platform's upload filter (shouldSkipSkillPackEntry), so what we
@@ -81,7 +81,7 @@ def scalar(fm, key):
 def check_skill_md():
     path = SKILL_DIR / "SKILL.md"
     if not path.is_file():
-        fail("android-device-lease/SKILL.md is missing")
+        fail("multi-droid-desk/SKILL.md is missing")
 
     text = path.read_text(encoding="utf-8")
     fm, body = read_frontmatter(text)
@@ -139,7 +139,7 @@ def check_skill_md():
 def check_meta(version):
     path = SKILL_DIR / "_skillhub_meta.json"
     if not path.is_file():
-        fail("android-device-lease/_skillhub_meta.json is missing")
+        fail("multi-droid-desk/_skillhub_meta.json is missing")
     try:
         meta = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
@@ -259,8 +259,8 @@ def check_references(files, body):
     for required in ("SKILL.md", "_skillhub_meta.json"):
         if required not in shipped:
             problems.append("%s is not in the package" % required)
-    if "scripts/lease.py" not in shipped:
-        problems.append("scripts/lease.py is not in the package")
+    if "scripts/desk.py" not in shipped:
+        problems.append("scripts/desk.py is not in the package")
     return problems
 
 

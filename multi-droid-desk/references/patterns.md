@@ -10,7 +10,7 @@ Any task that can outlive the TTL (150s default) needs a heartbeat. Run one in t
 while your main work proceeds.
 
 ```bash
-LEASE="${ANDROID_DEVICE_LEASE:-$HOME/.workbuddy/skills/android-device-lease/scripts/lease.py}"
+LEASE="${MULTI_DROID_DESK:-$HOME/.workbuddy/skills/multi-droid-desk/scripts/desk.py}"
 LID=$(python "$LEASE" acquire --device 21503 --mode analysis --task "trace cold start" \
         --eta 900 --json | python -c 'import json,sys;print(json.load(sys.stdin)["lease_id"])')
 
@@ -119,9 +119,9 @@ one to preempt.
 When the tool is unavailable, the registry is readable by hand:
 
 ```bash
-adb shell cat /data/local/tmp/.android-agent-lease/dev/127.0.0.1_21503/owner
-adb shell ls  /data/local/tmp/.android-agent-lease/dev/127.0.0.1_21503/readers
-adb shell cat /data/local/tmp/.android-agent-lease/dev/127.0.0.1_21503/events.jsonl
+adb shell cat /data/local/tmp/.multi-droid-desk/dev/127.0.0.1_21503/owner
+adb shell ls  /data/local/tmp/.multi-droid-desk/dev/127.0.0.1_21503/readers
+adb shell cat /data/local/tmp/.multi-droid-desk/dev/127.0.0.1_21503/events.jsonl
 ```
 
 Read-only inspection is safe. Never `rm` a holder file: you would bypass the gate and two
@@ -135,11 +135,11 @@ agents could end up believing they own the device.
 Command fails on the device?
 ├─ "device busy" / "device offline" from adb itself
 │    → different problem: physical/transport, not arbitration. Check `adb devices`.
-├─ lease.py reports BUSY
+├─ desk.py reports BUSY
 │    ├─ `status` shows a live heartbeat, sensible task   → wait, or do host-side work
 │    ├─ `status` shows heartbeat age > ttl                → STALE; next acquire reclaims it
 │    └─ `status` shows heartbeat fresh but task is stuck   → `steal --force`, tell the user
-├─ lease.py reports "gate busy"
+├─ desk.py reports "gate busy"
 │    → contention burst. It retries internally; if it persists, `status`, then `gc`.
 ├─ heartbeat reports LOST
 │    → you were reclaimed or stolen. Stop touching the device. Re-acquire if still needed.

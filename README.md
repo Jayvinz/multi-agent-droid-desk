@@ -1,23 +1,27 @@
-# android-device-lease
+# Multi-Droid Desk
 
 [中文](README.zh-CN.md) | **English**
 
-Arbitration for several agents sharing Android devices over `adb`.
+Arbitration for several agents sharing Android devices over `adb` — a desk per device, a lease
+per turn.
 
 One machine, two agents, one phone: while agent A taps through a checkout flow, agent B runs
 `adb install` behind its back, and the screenshot that comes back is of the wrong screen. Or a
 tracer dies holding the device and nobody can use it again without unplugging it.
 
+The name is the scope: **multi** agent, **droid** device, **desk** the shared seat. A *lease* is
+the receipt that says you are sitting there right now. In Chinese: **多机工位**.
+
 This skill puts a **lease registry on the device itself**
-(`/data/local/tmp/.android-agent-lease`), so every agent on every host that can `adb` in sees
+(`/data/local/tmp/.multi-droid-desk`), so every agent on every host that can `adb` in sees
 the same truth. No daemon, no database, no host-side lock files to drift out of sync.
 
 ```
-$ python scripts/lease.py list
+$ python scripts/desk.py list
 127.0.0.1:21503          INTERACTIVE garen-5180           hb:2s      eta 5m         tap through checkout
 emulator-5554            FREE      available
 
-$ python scripts/lease.py list
+$ python scripts/desk.py list
 127.0.0.1:21503          SHARED    2 concurrent
     garen-21264 | background | install debug apk
     garen-25804 | shared     | read build props
@@ -36,27 +40,47 @@ $ python scripts/lease.py list
 
 ## Install
 
-The repo root is **not** the skill directory — the skill itself lives in `android-device-lease/`,
+The repo root is **not** the skill directory — the skill itself lives in `multi-droid-desk/`,
 because the repo also carries a README, changelog and license. Clone, then link the skill
 directory into your skills folder:
 
 ```bash
-git clone https://github.com/Jayvinz/android-device-lease ~/src/android-device-lease
-ln -s ~/src/android-device-lease/android-device-lease \
-      ~/.workbuddy/skills/android-device-lease
+git clone https://github.com/Jayvinz/multi-droid-desk ~/src/multi-droid-desk
+ln -s ~/src/multi-droid-desk/multi-droid-desk \
+      ~/.workbuddy/skills/multi-droid-desk
 ```
 
 On Windows without symlink privileges, copy the directory instead:
 
 ```bash
-git clone https://github.com/Jayvinz/android-device-lease "$HOME/src/android-device-lease"
-cp -r "$HOME/src/android-device-lease/android-device-lease" \
-      "$HOME/.workbuddy/skills/android-device-lease"
+git clone https://github.com/Jayvinz/multi-droid-desk "$HOME/src/multi-droid-desk"
+cp -r "$HOME/src/multi-droid-desk/multi-droid-desk" \
+      "$HOME/.workbuddy/skills/multi-droid-desk"
 ```
 
 Installing must leave `SKILL.md` exactly one level deep —
-`~/.workbuddy/skills/android-device-lease/SKILL.md`. A nested
-`android-device-lease/android-device-lease/` will not be picked up.
+`~/.workbuddy/skills/multi-droid-desk/SKILL.md`. A nested
+`multi-droid-desk/multi-droid-desk/` will not be picked up.
+
+### Upgrading from `android-device-lease` (pre-1.1)
+
+1.1.0 renamed the skill and moved the on-device registry from
+`/data/local/tmp/.android-agent-lease` to `/data/local/tmp/.multi-droid-desk`, because the old
+name only described the lease mechanism, not the queueing, reclaim and maintenance gating
+around it. Two things to do on each device:
+
+```bash
+# 1. drop the old copy so only one skill answers
+rm -rf ~/.workbuddy/skills/android-device-lease
+
+# 2. clear any lease an older agent left behind, then re-check
+adb -s <serial> shell rm -rf /data/local/tmp/.android-agent-lease
+python ~/.workbuddy/skills/multi-droid-desk/scripts/desk.py doctor
+```
+
+`doctor` warns when a pre-1.1 registry still holds a live lease, so a device won't quietly sit
+there with an invisible owner. It never migrates or deletes the old directory on its own —
+adopting it silently would let two path conventions race for the same device.
 
 Requires `adb` on `PATH` (or `ANDROID_HOME`/`ANDROID_SDK_ROOT` set) and Python 3.8+.
 No third-party packages.
@@ -65,13 +89,13 @@ Verify the host and every attached device can host the registry (no device argum
 checks them all):
 
 ```bash
-python ~/.workbuddy/skills/android-device-lease/scripts/lease.py doctor
+python ~/.workbuddy/skills/multi-droid-desk/scripts/desk.py doctor
 ```
 
 ## Quick start
 
 ```bash
-LEASE=~/.workbuddy/skills/android-device-lease/scripts/lease.py
+LEASE=~/.workbuddy/skills/multi-droid-desk/scripts/desk.py
 
 python "$LEASE" list                                            # who holds what
 python "$LEASE" acquire -d 21503 --mode interactive \
@@ -128,12 +152,12 @@ they have drained. If they do not drain in `--wait`, **nothing happens** and the
 ## Repository layout
 
 ```
-android-device-lease/            # the skill package — this is what gets published
+multi-droid-desk/            # the skill package — this is what gets published
 ├── SKILL.md                     # frontmatter + agent-facing instructions
 ├── _skillhub_meta.json          # marketplace metadata (zh/en descriptions, examples, tags)
 ├── assets/icon.png              # 512x512 listing icon
 ├── references/patterns.md       # heartbeat loops, fan-out, CI, troubleshooting
-└── scripts/lease.py             # the implementation, stdlib only
+└── scripts/desk.py             # the implementation, stdlib only
 scripts/build_skillhub.py        # validate + build the uploadable zip
 .github/workflows/build.yml      # CI: validate on PR, build on main, release on tag
 ```
@@ -145,7 +169,7 @@ machine and in CI:
 
 ```bash
 python scripts/build_skillhub.py --check-only    # validate only
-python scripts/build_skillhub.py                 # validate + write dist/android-device-lease.zip
+python scripts/build_skillhub.py                 # validate + write dist/multi-droid-desk.zip
 python scripts/build_skillhub.py --tag v1.0.0    # also enforce tag == version
 ```
 
@@ -173,16 +197,16 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-CI validates, builds, asserts reproducibility, smoke-tests `lease.py` from inside the zip, and
-attaches `android-device-lease.zip` plus a `.sha256` to a GitHub Release. Download that zip and
+CI validates, builds, asserts reproducibility, smoke-tests `desk.py` from inside the zip, and
+attaches `multi-droid-desk.zip` plus a `.sha256` to a GitHub Release. Download that zip and
 upload it in the SkillHub console as-is — **do not unzip it first, and do not re-zip the
-extracted folder**, or the required `android-device-lease/SKILL.md` root layout is lost.
+extracted folder**, or the required `multi-droid-desk/SKILL.md` root layout is lost.
 
 ## Development
 
 ```bash
-python -m py_compile android-device-lease/scripts/lease.py
-python android-device-lease/scripts/lease.py doctor
+python -m py_compile multi-droid-desk/scripts/desk.py
+python multi-droid-desk/scripts/desk.py doctor
 ```
 
 Build the uploadable zip with `python scripts/build_skillhub.py` — see
@@ -190,4 +214,4 @@ Build the uploadable zip with `python scripts/build_skillhub.py` — see
 
 ## License
 
-MIT — see [LICENSE](android-device-lease/LICENSE).
+MIT — see [LICENSE](multi-droid-desk/LICENSE).

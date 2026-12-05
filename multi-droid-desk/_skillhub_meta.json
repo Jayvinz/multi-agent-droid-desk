@@ -1,0 +1,36 @@
+{
+  "name": "Multi-Droid Desk",
+  "name_zh": "多机工位",
+  "version": "1.1.0",
+  "description_zh": "开发期多 agent 共用 Android 设备的秩序层：设备端登记簿、排他占用、心跳、排队、崩溃回收、重启闸门",
+  "description_en": "Ordering layer for multiple agents sharing Android devices during development: on-device registry, exclusive occupancy, heartbeats, queueing, crash reclaim, maintenance gating",
+  "examples_zh": [
+    "这台模拟器上要跑 UI 自动化，另一个 agent 也在用，先按 lease 机制排一下队。",
+    "谁在用 21503 那台设备？占用多久了？排队的有几个？",
+    "我要刷 kernel，把这些设备上的 agent 都清空再重启，卡住的直接接管。",
+    "设备拔掉了，等我重新插上后自动恢复刚才那个 lease 继续跑。"
+  ],
+  "examples_en": [
+    "I need to run UI automation on this emulator while another agent is using it. Queue us up with a lease first.",
+    "Who is holding device 21503, for how long, and how many are waiting?",
+    "I am about to flash a kernel. Drain every agent on these devices, then reboot, interrupting anything stuck.",
+    "The device got unplugged. Resume the same lease automatically once I plug it back in."
+  ],
+  "tag_zh": [
+    "Android",
+    "设备管理",
+    "多智能体",
+    "ADB",
+    "开发效率"
+  ],
+  "tag_en": [
+    "Android",
+    "Device Management",
+    "Multi-Agent",
+    "ADB",
+    "Developer Productivity"
+  ],
+  "iconSource": "assets/icon.png",
+  "license": "MIT",
+  "author": "garen"
+}

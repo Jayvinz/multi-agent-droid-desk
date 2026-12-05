@@ -50,10 +50,10 @@ jobs:
         run: |
           # Two builds in the same checkout must be byte-identical, otherwise the
           # published hash means nothing.
-          first=$(sha256sum dist/android-device-lease.zip | cut -d' ' -f1)
+          first=$(sha256sum dist/multi-droid-desk.zip | cut -d' ' -f1)
           rm -rf dist
           python scripts/build_skillhub.py ${{ startsWith(github.ref, 'refs/tags/') && format('--tag {0}', github.ref_name) || '' }} > /dev/null
-          second=$(sha256sum dist/android-device-lease.zip | cut -d' ' -f1)
+          second=$(sha256sum dist/multi-droid-desk.zip | cut -d' ' -f1)
           if [ "$first" != "$second" ]; then
             echo "::error::zip is not reproducible: $first != $second"
             exit 1
@@ -64,23 +64,23 @@ jobs:
         run: |
           # The zip is what users install, so prove the script inside it runs.
           rm -rf /tmp/smoke && mkdir -p /tmp/smoke
-          unzip -q dist/android-device-lease.zip -d /tmp/smoke
-          python /tmp/smoke/android-device-lease/scripts/lease.py --help > /dev/null
-          python /tmp/smoke/android-device-lease/scripts/lease.py env | head -5
+          unzip -q dist/multi-droid-desk.zip -d /tmp/smoke
+          python /tmp/smoke/multi-droid-desk/scripts/desk.py --help > /dev/null
+          python /tmp/smoke/multi-droid-desk/scripts/desk.py env | head -5
 
       - name: Write checksum
         run: |
           cd dist
-          sha256sum android-device-lease.zip > android-device-lease.zip.sha256
-          cat android-device-lease.zip.sha256
+          sha256sum multi-droid-desk.zip > multi-droid-desk.zip.sha256
+          cat multi-droid-desk.zip.sha256
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: skillhub-package
           path: |
-            dist/android-device-lease.zip
-            dist/android-device-lease.zip.sha256
+            dist/multi-droid-desk.zip
+            dist/multi-droid-desk.zip.sha256
           if-no-files-found: error
           retention-days: 90
 
@@ -113,20 +113,20 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             echo "release $GITHUB_REF_NAME exists, replacing assets"
             gh release upload "$GITHUB_REF_NAME" \
-              dist/android-device-lease.zip \
-              dist/android-device-lease.zip.sha256 \
+              dist/multi-droid-desk.zip \
+              dist/multi-droid-desk.zip.sha256 \
               --clobber
           else
             gh release create "$GITHUB_REF_NAME" \
-              dist/android-device-lease.zip \
-              dist/android-device-lease.zip.sha256 \
-              --title "android-device-lease $GITHUB_REF_NAME" \
+              dist/multi-droid-desk.zip \
+              dist/multi-droid-desk.zip.sha256 \
+              --title "multi-droid-desk $GITHUB_REF_NAME" \
               --verify-tag \
               --notes "SkillHub-uploadable package for ${{ steps.meta.outputs.version }}.
 
-          Upload \`android-device-lease.zip\` directly in the SkillHub console — do not unzip it
+          Upload \`multi-droid-desk.zip\` directly in the SkillHub console — do not unzip it
           first, and do not re-zip the extracted folder. The archive already has the required
-          \`android-device-lease/SKILL.md\` layout at its root.
+          \`multi-droid-desk/SKILL.md\` layout at its root.
 
-          Verify the download with \`sha256sum -c android-device-lease.zip.sha256\`."
+          Verify the download with \`sha256sum -c multi-droid-desk.zip.sha256\`."
           fi

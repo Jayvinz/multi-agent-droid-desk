@@ -1,23 +1,27 @@
 ---
-name: android-device-lease
+name: multi-droid-desk
 description: Coordinate multiple agents that share Android devices over adb, using a lease registry kept on the device itself. This skill should be used before any operation that touches a device another agent, branch, worktree, or reverse-engineering session might also need, including adb install/push/pull, logcat or dumpsys loops, screencap, tap/swipe/UI automation, appium, uiautomator, monkey, frida/objection tracing, force-stop, settings and permission changes, plus reboot, shutdown, remount, and wipe. It takes leases, heartbeats while holding, queues politely, reclaims leases from dead agents, and gates device-destroying maintenance. Trigger on 设备被占用, 排队用设备, 独占设备, 谁在用这台设备, 指定设备, 重启设备, device lease, which device is free. Skip for host-only work such as gradle, git, or editing source.
-version: 1.0.0
+version: 1.1.0
 license: MIT
 agent_created: true
 ---
 
-# Android Device Lease
+# Multi-Droid Desk（多机工位）
 
-Several agents share devices. Without arbitration: half-installed APKs, screenshots of the
-wrong screen, a tracer that kills the app under test, or a device claimed forever by a dead
-agent. The registry lives **on the device** (`/data/local/tmp/.android-agent-lease`), so every
-agent that can adb in sees the same truth. Mutual exclusion is `mkdir` (atomic create-if-new).
+Think of each Android device as a **desk** — one seat, first come first served. Several agents
+share those desks. Without arbitration: half-installed APKs, screenshots of the wrong screen,
+a tracer that kills the app under test, or a device claimed forever by a dead agent. The
+registry lives **on the device** (`/data/local/tmp/.multi-droid-desk`), so every agent that can
+adb in sees the same truth. Mutual exclusion is `mkdir` (atomic create-if-new).
+
+The name says the scope: **multi** agent, **droid** device, **desk** the shared seat. A *lease*
+is the mechanism — the receipt that says you are sitting at that desk right now.
 
 **Token discipline.** Every command prints one short line. Do not re-run `status` "to be sure",
 do not loop `list`, and trust exit codes instead of parsing text.
 
 ```bash
-LEASE="${ANDROID_DEVICE_LEASE:-$HOME/.workbuddy/skills/android-device-lease/scripts/lease.py}"
+LEASE="${MULTI_DROID_DESK:-$HOME/.workbuddy/skills/multi-droid-desk/scripts/desk.py}"
 ```
 
 ## Take a lease when you touch the device
@@ -194,6 +198,6 @@ This skill is used many times per session, so its cost compounds. Rules:
 
 ## Files
 
-- `scripts/lease.py` — the whole implementation: stdlib only, Python 3.8+, 16 subcommands
+- `scripts/desk.py` — the whole implementation: stdlib only, Python 3.8+, 16 subcommands
 - `references/patterns.md` — heartbeat loops, multi-device fan-out, CI, troubleshooting
 - `assets/icon.png` — skill icon for marketplace listing
