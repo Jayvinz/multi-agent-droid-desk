@@ -45,9 +45,12 @@ The on-device registry path and the `MULTI_AGENT_DROID_DESK` environment variabl
 `multi-agent-droid-desk`. That is deliberate, not a leftover: they are invisible to users, and
 renaming them would strand leases written by an earlier version for no benefit.
 
-If you arrived here looking for "run adb commands on my device", you do not need this. Every
-operation costs a lease and that is the point: it exists to keep agents from stepping on each
-other. For single-agent work where nobody else holds the device, plain `adb` is simpler.
+**Take the lease even when you are alone.** "One agent, one device" is not an exemption — it is
+the common case, and it is exactly where you drift back to between parallel bursts. You cannot
+know from where you sit whether a second agent is about to start on this device, and a lease you
+skipped is a lease that cannot block anyone. One short line per command is cheap; a run that
+succeeds against someone else's half-finished install and reports a confident wrong answer is
+not. Skip this only for work that never touches a device: gradle, git, editing source.
 
 This skill puts a **lease registry on the device itself**
 (`/data/local/tmp/.multi-agent-droid-desk`), so every agent on every host that can `adb` in sees

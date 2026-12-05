@@ -1,6 +1,6 @@
 ---
 name: multi-agent-droid-desk
-description: Coordinate multiple agents that share Android devices over adb, using a lease registry kept on the device itself, and assign devices from a pool when any of several will do - take a free one, keep the same device for the same agent across tasks, and queue only when every member is taken. Use before any operation another agent, branch or worktree might also need, including adb install/push/pull, logcat or dumpsys loops, screencap, UI automation, appium, uiautomator, frida tracing, force-stop, settings and permission changes, plus reboot, shutdown, remount, and wipe. It takes leases, heartbeats while holding, queues politely, reclaims leases from dead agents, and gates destructive maintenance. Trigger on 设备被占用, 排队用设备, 独占设备, 谁在用这台设备, 哪台设备空着, 分配一台设备, 指定设备, 重启设备, device lease, device pool, which device is free. Skip for host-only work such as gradle, git, or editing source.
+description: Coordinate multiple agents that share Android devices over adb, using a lease registry kept on the device itself, and assign devices from a pool when any of several will do - take a free one, keep the same device for the same agent across tasks, and queue only when every member is taken. Use before touching a device at all, including adb install/push/pull, logcat or dumpsys loops, screencap, UI automation, appium, uiautomator, frida tracing, force-stop, settings and permission changes, plus reboot, shutdown, remount, and wipe. Take the lease even when only one agent is working - a skipped lease blocks nobody, and one costs a single short line. Trigger on 设备被占用, 排队用设备, 独占设备, 谁在用这台设备, 哪台设备空着, 分配一台设备, 指定设备, 重启设备, device lease, device pool, which device is free. Skip only for host-only work such as gradle, git, or editing source.
 version: 1.3.0
 license: MIT
 agent_created: true
@@ -27,9 +27,14 @@ elsewhere), never inside one agent's config tree. `MULTI_AGENT_DROID_DESK_STATE`
 when several hosts should share one index. `desk.py env` prints both paths and where the state
 path came from.
 
-If you are looking for "run adb commands on my device", you do not need this. It costs a lease
-per operation and it exists to stop agents from stepping on each other. Skip it for single-agent
-work where nobody else holds the device.
+**Take the lease even when you are alone.** "One agent, one device" is not an exemption — it is
+the common case, and it is exactly the state you drift back into between parallel bursts. You
+cannot know from where you sit whether a second agent is about to start on this device, and a
+lease you skipped is a lease that cannot block anyone. The per-command cost is one short line;
+the cost of the alternative is a run that succeeds against someone else's half-finished install
+and reports a confident wrong answer. Cheap insurance beats a wrong conclusion.
+
+Only skip this for work that never touches a device: gradle, git, editing source.
 
 **Token discipline.** Every command prints one short line. Do not re-run `status` "to be sure",
 do not loop `list`, and trust exit codes instead of parsing text.

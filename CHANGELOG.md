@@ -55,6 +55,15 @@ Device pools, plus the final name.
 
 ### Fixed
 
+- **Removed a wrong exemption.** The docs told readers to skip the skill for "single-agent work
+  where nobody else holds the device". That is backwards. One agent on one device is not an
+  exemption — it is the common case, and it is where you drift back to between parallel bursts.
+  An agent cannot know from its own position whether another one is about to start on the same
+  device, and a lease that was skipped cannot block anyone, so the exemption quietly turned
+  mutual exclusion into a one-sided promise. The guidance now says: take the lease even when you
+  are alone, and skip only work that never touches a device (gradle, git, editing source). This
+  costs one short line per command and buys protection against a run that succeeds against
+  someone else's half-finished install and reports a confident wrong answer.
 - Project keys in the pool index were the raw abspath, so `C:\a\b` and `c:/a/b` were distinct
   projects and `pool list` reported "no pools" right after `pool add` had succeeded. Keys are now
   normalised to forward slashes and case-folded on Windows, with automatic migration of existing
