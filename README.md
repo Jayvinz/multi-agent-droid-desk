@@ -29,10 +29,27 @@ emulator-5554  FREE
 
 ## Install
 
+The repo root is **not** the skill directory — the skill itself lives in `android-device-lease/`,
+because the repo also carries a README, changelog and license. Clone, then link the skill
+directory into your skills folder:
+
 ```bash
-git clone https://github.com/Jayvinz/android-device-lease \
-  ~/.workbuddy/skills/android-device-lease
+git clone https://github.com/Jayvinz/android-device-lease ~/src/android-device-lease
+ln -s ~/src/android-device-lease/android-device-lease \
+      ~/.workbuddy/skills/android-device-lease
 ```
+
+On Windows without symlink privileges, copy the directory instead:
+
+```bash
+git clone https://github.com/Jayvinz/android-device-lease "$HOME/src/android-device-lease"
+cp -r "$HOME/src/android-device-lease/android-device-lease" \
+      "$HOME/.workbuddy/skills/android-device-lease"
+```
+
+Installing must leave `SKILL.md` exactly one level deep —
+`~/.workbuddy/skills/android-device-lease/SKILL.md`. A nested
+`android-device-lease/android-device-lease/` will not be picked up.
 
 Requires `adb` on `PATH` (or `ANDROID_HOME`/`ANDROID_SDK_ROOT` set) and Python 3.8+.
 No third-party packages.
