@@ -224,9 +224,14 @@ def check_icon(icon_rel):
 # --------------------------------------------------------------------------- #
 
 def iter_package_files():
-    """Every file that belongs in the upload, repo-noise excluded."""
+    """Every file that belongs in the upload, repo-noise excluded.
+
+    Sorted by the POSIX relative path string, never by Path objects: PurePath
+    comparison case-folds on Windows but not on POSIX, so sorting Paths gives a
+    different order per platform and the zip stops being reproducible.
+    """
     found = []
-    for path in sorted(SKILL_DIR.rglob("*")):
+    for path in SKILL_DIR.rglob("*"):
         if not path.is_file():
             continue
         rel = path.relative_to(SKILL_DIR)
@@ -239,6 +244,7 @@ def iter_package_files():
         if SKIP_PATTERNS.search(rel.name):
             continue
         found.append(rel)
+    found.sort(key=lambda p: p.as_posix())
     return found
 
 
@@ -276,7 +282,17 @@ def check_python_syntax(files):
 # --------------------------------------------------------------------------- #
 
 def build_zip(files, out_path, version):
-    """Deterministic zip: fixed timestamps, sorted order, deflate."""
+    """Deterministic zip: fixed timestamps, sorted order, deflate.
+
+    Byte-identical across platforms. Two things zipfile leaves to the host and
+    that therefore have to be pinned here:
+
+    - central-directory entries are written in the order we hand them over, so
+      the caller must pass a sort key that is stable across filesystems
+    - ``create_system`` (the high byte of version-made-by) is 0 on Windows and
+      3 on Unix; it is forced to 3 so a Linux CI run and a Windows dev box
+      produce the same bytes
+    """
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(".zip.tmp")
 
@@ -289,6 +305,8 @@ def build_zip(files, out_path, version):
             info = zipfile.ZipInfo("%s/%s" % (SKILL_NAME, rel.as_posix()), date_time=stamp)
             info.external_attr = (0o644 & 0xFFFF) << 16
             info.compress_type = zipfile.ZIP_DEFLATED
+            # 0x03 << 8 | 20  ->  "made by Unix, spec 2.0"
+            info.create_system = 3
             zf.writestr(info, src.read_bytes())
 
     os.replace(tmp, out_path)

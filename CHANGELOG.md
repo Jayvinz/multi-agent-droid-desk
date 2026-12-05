@@ -40,3 +40,16 @@ First public release.
   the required `android-device-lease/` root layout.
 - GitHub Actions CI: validation on pull requests, build plus reproducibility and runtime
   smoke test on `main`, and a release with the uploadable zip and its SHA-256 on `v*.*.*` tags.
+
+### Fixed
+
+- Package contents were sorted by `Path` objects, whose ordering case-folds on Windows but not
+  on POSIX. The same commit therefore produced two different zips depending on the build host.
+  Entries are now sorted by their POSIX relative path string.
+- `create_system` in the central directory is written by `zipfile` from the host platform
+  (`0` on Windows, `3` on Unix), which also broke cross-platform reproducibility. It is now
+  pinned to `3`.
+
+Together these make `scripts/build_skillhub.py` host-independent: a Linux CI run and a Windows
+worktree now emit the same bytes, so the published SHA-256 is a meaningful check rather than a
+build-host fingerprint.
