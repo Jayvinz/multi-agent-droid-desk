@@ -4,6 +4,28 @@ All notable changes to this skill are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Frontmatter now carries the marketplace fields a listing needs: `display_name`
+  (多 Agent 安卓工位), `display_name_en`, `description_zh`, `description_en`, `author`, and
+  `tags`. Previously only the bare `name`/`description` pair existed, so the card had no title
+  and no Chinese blurb.
+- `skills.sh.json` with a grouping entry, and a root-level `LICENSE` and `assets/` so the repo
+  is self-describing outside the skill folder.
+- READMEs gained a 512px icon, a one-line positioning statement, and three install paths
+  (one-click agent instruction, WorkBuddy GUI, manual) plus a verification step.
+
+### Fixed
+
+- The English README was titled `Multi-Droid Agent Desk`, a name that lost the rename.
+- `build_skillhub.py` now fails when `display_name`, `display_name_en`, `description_zh`,
+  `description_en` or `author` is missing, so a future edit cannot silently ship a nameless
+  listing. Verified by deleting all five and confirming six failures.
+
+---
+
 ## [1.3.0] - 2026-12-05
 
 Device pools, plus the final name.

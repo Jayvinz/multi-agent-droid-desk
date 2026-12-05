@@ -1,5 +1,10 @@
 # 多 Agent 安卓工位（Multi-Agent Droid Desk）
 
+<img src="assets/multi-agent-droid-desk-icon-512.png" width="96" alt="多 Agent 安卓工位图标">
+
+一个给 AI Agent 用的技能：多个 agent 通过 `adb` 抢同一批 Android 设备时，它来定先后——
+一台设备一个工位，一次一份占用。
+
 **中文** | [English](README.md)
 
 多个 agent 通过 `adb` 共享 Android 设备时的仲裁机制——一台设备一个工位，谁占着谁说了算，
@@ -78,6 +83,25 @@ $ python scripts/desk.py list
 
 ## 安装
 
+### 给 AI Agent 的一键安装语句
+
+复制下面这段话，粘贴给你的 agent。这段话与具体 agent 无关，只要求它克隆、复制、确认：
+
+> 请帮我安装 multi-agent-droid-desk 技能：克隆仓库
+> https://github.com/Jayvinz/multi-agent-droid-desk ，把其中的 `multi-agent-droid-desk/`
+> 目录整个复制到本 Agent 加载用户级 `SKILL.md` 技能的目录（父目录不存在就创建）。
+> 完成后确认安装路径下 SKILL.md 存在，并把路径告诉我。
+
+### GUI 安装（WorkBuddy）
+
+在 WorkBuddy 里可以直接从界面安装，不用手动复制文件：
+
+1. 点击左侧栏的「专家·技能·连接器」，切换到「技能」标签。
+2. 搜索「多 Agent 安卓工位」（或英文名「Multi-Agent Droid Desk」）。
+3. 点进去安装，然后用本节末尾的方法验证。
+
+### 手动安装
+
 仓库根**不是**技能目录 —— 技能本体在 `multi-agent-droid-desk/` 子目录里，
 因为仓库同时还要放 README、变更日志和许可证。先 clone，再把技能目录链接进 skills 目录：
 
@@ -111,6 +135,15 @@ cp -r "$HOME/src/multi-agent-droid-desk/multi-agent-droid-desk" \
 ```bash
 python ~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py doctor
 ```
+
+### 验证安装
+
+对你的 agent 说一句：
+
+> 现在谁占着 21503 那台设备？后面排了几个？
+
+如果技能接上了，它会先查 `desk.py list` 再动设备。如果它直接上 `adb`，说明技能没被加载——
+先确认 `SKILL.md` 在技能目录下一层，没有嵌套。
 
 ## 快速开始
 
@@ -193,15 +226,28 @@ python "$DROID" maintain -d 21503 --kind reboot --reason "kernel params" --wait 
 ## 仓库结构
 
 ```
-multi-agent-droid-desk/            # 技能包本体 —— 发布的就是这个目录
-├── SKILL.md                     # frontmatter + 给 agent 的指令
-├── _skillhub_meta.json          # 市场元数据（中英文描述、示例、标签）
-├── assets/icon.png              # 512x512 列表图标
-├── references/patterns.md       # 心跳循环、多设备分派、CI、排查
-└── scripts/desk.py             # 实现，仅标准库
-scripts/build_skillhub.py        # 校验并构建可上传的 zip
-.github/workflows/build.yml      # CI：PR 校验、main 构建、打 tag 发布
+multi-agent-droid-desk/
+├── README.md                        # 英文说明
+├── README.zh-CN.md                  # 中文说明（本文件）
+├── CHANGELOG.md
+├── LICENSE                          # MIT
+├── skills.sh.json                   # skills.sh 分组元数据
+├── assets/
+│   └── multi-agent-droid-desk-icon-512.png   # 两个 README 顶部用的图标
+├── dist/                            # 构建产物（已 gitignore）
+├── scripts/
+│   └── build_skillhub.py            # 校验 + 打包成可上传的 zip
+├── .github/workflows/build.yml      # CI：PR 校验、main 打包、打 tag 发版
+└── multi-agent-droid-desk/          # 技能本体 —— 发布的就是这个目录
+    ├── SKILL.md                     # frontmatter + 给 agent 读的指令
+    ├── _skillhub_meta.json          # 市场元数据（中英文描述、示例、标签）
+    ├── assets/icon.png              # 512x512 列表图标
+    ├── references/patterns.md       # 心跳循环、多设备分发、CI、排查
+    └── scripts/desk.py              # 实现本体，仅标准库
 ```
+
+`multi-agent-droid-desk/` 是可安装单元，外面的都是仓库脚手架。只有这个目录会进 zip，
+且它的名字就是压缩包内第一层目录名。
 
 ## 发布
 

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://skills.sh/schemas/skills.sh.schema.json",
+  "groupings": [
+    {
+      "title": "Developer Tools",
+      "description": "Skills that keep several coding agents from stepping on each other while they share real hardware and real devices.",
+      "skills": ["multi-agent-droid-desk"]
+    }
+  ]
+}

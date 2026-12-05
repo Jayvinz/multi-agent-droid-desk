@@ -1,9 +1,11 @@
-# Multi-Droid Agent Desk
+# Multi-Agent Droid Desk
+
+<img src="assets/multi-agent-droid-desk-icon-512.png" width="96" alt="Multi-Agent Droid Desk icon">
+
+An AI-agent skill that arbitrates Android devices among several agents working over `adb` — a
+desk per device, an occupancy per turn.
 
 [中文](README.zh-CN.md) | **English**
-
-Arbitration for several agents sharing Android devices over `adb` — a desk per device, a lease
-per turn.
 
 One machine, two agents, one phone: while agent A taps through a checkout flow, agent B runs
 `adb install` behind its back, and the screenshot that comes back is of the wrong screen. Or a
@@ -90,6 +92,27 @@ $ python scripts/desk.py list
 
 ## Install
 
+### One-click install for AI agents
+
+Copy the block below and paste it to your agent. It is agent-agnostic — it only asks the agent
+to clone, copy, and confirm:
+
+> Please install the multi-agent-droid-desk skill for me: clone the repository
+> https://github.com/Jayvinz/multi-agent-droid-desk and copy the `multi-agent-droid-desk/`
+> folder into the directory where this agent loads user-level `SKILL.md`-format skills
+> (create parent directories if missing). When done, confirm that SKILL.md exists at the
+> installed path and report the path back to me.
+
+### GUI install (WorkBuddy)
+
+In WorkBuddy you can install it from the UI instead of copying files:
+
+1. Click **Experts · Skills · Connectors** in the left sidebar, then open the **Skills** tab.
+2. Search for **多 Agent 安卓工位** (or **Multi-Agent Droid Desk**).
+3. Install the entry, then verify with the check at the end of this section.
+
+### Manual install
+
 The repo root is **not** the skill directory — the skill itself lives in `multi-agent-droid-desk/`,
 because the repo also carries a README, changelog and license. Clone, then link the skill
 directory into your skills folder:
@@ -125,6 +148,16 @@ checks them all):
 ```bash
 python ~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py doctor
 ```
+
+### Verify the install
+
+Ask your agent something like:
+
+> Who is holding device 21503 right now, and what is queued behind it?
+
+If the skill is wired up, the agent reaches for `desk.py list` before touching the device. If it
+goes straight to `adb`, the skill is not being picked up — check that `SKILL.md` sits one level
+deep in the skills directory.
 
 ## Quick start
 
@@ -209,15 +242,29 @@ they have drained. If they do not drain in `--wait`, **nothing happens** and the
 ## Repository layout
 
 ```
-multi-agent-droid-desk/            # the skill package — this is what gets published
-├── SKILL.md                     # frontmatter + agent-facing instructions
-├── _skillhub_meta.json          # marketplace metadata (zh/en descriptions, examples, tags)
-├── assets/icon.png              # 512x512 listing icon
-├── references/patterns.md       # heartbeat loops, fan-out, CI, troubleshooting
-└── scripts/desk.py             # the implementation, stdlib only
-scripts/build_skillhub.py        # validate + build the uploadable zip
-.github/workflows/build.yml      # CI: validate on PR, build on main, release on tag
+multi-agent-droid-desk/
+├── README.md                        # this file
+├── README.zh-CN.md                  # Chinese README
+├── CHANGELOG.md
+├── LICENSE                          # MIT
+├── skills.sh.json                   # skills.sh grouping metadata
+├── assets/
+│   └── multi-agent-droid-desk-icon-512.png   # the icon both READMEs show
+├── dist/                            # build output (gitignored)
+├── scripts/
+│   └── build_skillhub.py            # validate + build the uploadable zip
+├── .github/workflows/build.yml      # CI: validate on PR, build on main, release on tag
+└── multi-agent-droid-desk/          # the skill package — this is what gets published
+    ├── SKILL.md                     # frontmatter + agent-facing instructions
+    ├── _skillhub_meta.json          # marketplace metadata (zh/en descriptions, examples, tags)
+    ├── assets/icon.png              # 512x512 listing icon
+    ├── references/patterns.md       # heartbeat loops, fan-out, CI, troubleshooting
+    └── scripts/desk.py              # the implementation, stdlib only
 ```
+
+The `multi-agent-droid-desk/` folder is the installable unit; everything outside it is repo
+scaffolding. Only that folder goes into the zip, and its name is the first level inside the
+archive.
 
 ## Publishing
 
