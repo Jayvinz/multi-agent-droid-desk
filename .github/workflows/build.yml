@@ -1,0 +1,132 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate skill package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check build script syntax
+        run: python -m py_compile scripts/build_skillhub.py
+
+      - name: Validate
+        run: python scripts/build_skillhub.py --check-only
+
+  package:
+    name: Build SkillHub zip
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build
+        run: python scripts/build_skillhub.py ${{ startsWith(github.ref, 'refs/tags/') && format('--tag {0}', github.ref_name) || '' }}
+
+      - name: Assert reproducibility
+        run: |
+          # Two builds in the same checkout must be byte-identical, otherwise the
+          # published hash means nothing.
+          first=$(sha256sum dist/android-device-lease.zip | cut -d' ' -f1)
+          rm -rf dist
+          python scripts/build_skillhub.py ${{ startsWith(github.ref, 'refs/tags/') && format('--tag {0}', github.ref_name) || '' }} > /dev/null
+          second=$(sha256sum dist/android-device-lease.zip | cut -d' ' -f1)
+          if [ "$first" != "$second" ]; then
+            echo "::error::zip is not reproducible: $first != $second"
+            exit 1
+          fi
+          echo "reproducible: $first"
+
+      - name: Smoke-test the packaged script
+        run: |
+          # The zip is what users install, so prove the script inside it runs.
+          rm -rf /tmp/smoke && mkdir -p /tmp/smoke
+          unzip -q dist/android-device-lease.zip -d /tmp/smoke
+          python /tmp/smoke/android-device-lease/scripts/lease.py --help > /dev/null
+          python /tmp/smoke/android-device-lease/scripts/lease.py env | head -5
+
+      - name: Write checksum
+        run: |
+          cd dist
+          sha256sum android-device-lease.zip > android-device-lease.zip.sha256
+          cat android-device-lease.zip.sha256
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: skillhub-package
+          path: |
+            dist/android-device-lease.zip
+            dist/android-device-lease.zip.sha256
+          if-no-files-found: error
+          retention-days: 90
+
+  release:
+    name: Attach package to release
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: skillhub-package
+          path: dist
+
+      - name: Extract version
+        id: meta
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Idempotent: re-running the workflow for a tag that already has a
+          # release must replace the assets, not fail on "release already exists".
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "release $GITHUB_REF_NAME exists, replacing assets"
+            gh release upload "$GITHUB_REF_NAME" \
+              dist/android-device-lease.zip \
+              dist/android-device-lease.zip.sha256 \
+              --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              dist/android-device-lease.zip \
+              dist/android-device-lease.zip.sha256 \
+              --title "android-device-lease $GITHUB_REF_NAME" \
+              --verify-tag \
+              --notes "SkillHub-uploadable package for ${{ steps.meta.outputs.version }}.
+
+          Upload \`android-device-lease.zip\` directly in the SkillHub console — do not unzip it
+          first, and do not re-zip the extracted folder. The archive already has the required
+          \`android-device-lease/SKILL.md\` layout at its root.
+
+          Verify the download with \`sha256sum -c android-device-lease.zip.sha256\`."
+          fi
