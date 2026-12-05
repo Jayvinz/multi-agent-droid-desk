@@ -36,6 +36,13 @@ adb -s <serial> shell rm -rf /data/local/tmp/.android-agent-lease
 python ~/.workbuddy/skills/multi-droid-desk/scripts/desk.py doctor
 ```
 
+### Fixed
+
+- The build now rejects CRLF in any packaged text file. `.gitattributes` declares `eol=lf`, but
+  that only governs what Git writes: a rename performed outside Git left CRLF in the working
+  tree, so Windows packed different bytes than Linux and the two hashes disagreed. This is the
+  third and last source of platform drift, after entry ordering and `create_system`.
+
 ## [1.0.0] - 2026-12-05
 
 First public release.
