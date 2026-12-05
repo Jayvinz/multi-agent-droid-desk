@@ -1,5 +1,7 @@
 # android-device-lease
 
+[中文](README.zh-CN.md) | **English**
+
 Arbitration for several agents sharing Android devices over `adb`.
 
 One machine, two agents, one phone: while agent A taps through a checkout flow, agent B runs
@@ -12,8 +14,13 @@ the same truth. No daemon, no database, no host-side lock files to drift out of 
 
 ```
 $ python scripts/lease.py list
-21503   BUSY   interactive  agent-a@host1:4821  eta=300  left=212  queue=1
-emulator-5554  FREE
+127.0.0.1:21503          INTERACTIVE garen-5180           hb:2s      eta 5m         tap through checkout
+emulator-5554            FREE      available
+
+$ python scripts/lease.py list
+127.0.0.1:21503          SHARED    2 concurrent
+    garen-21264 | background | install debug apk
+    garen-25804 | shared     | read build props
 ```
 
 ## What it guarantees
