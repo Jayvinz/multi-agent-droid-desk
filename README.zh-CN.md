@@ -1,4 +1,4 @@
-# 多机工位（Multi-Droid Desk）
+# 多机 Agent 工位（Multi-Droid Agent Desk）
 
 **中文** | [English](README.md)
 
@@ -8,10 +8,38 @@
 截回来的图就是错的界面。或者一个 tracer 在持有设备时挂掉，此后谁也用不了这台设备，
 除非拔线。
 
-名字就是适用范围：**multi** 多个 agent、**droid** 安卓设备、**desk** 共享的工位。
-*lease* 是机制——一张写明“你现在坐在这个工位上”的凭据。
+名字就是适用范围：**multi-agent** 多个干活的智能体、**droid** 安卓设备、
+**desk** 共享的工位。*lease* 是机制——一张写明“你现在坐在这个工位上”的凭据。
+中文名：**多 Agent 安卓工位**。
 
-这个 skill 把**租约登记簿放在设备本身上**（`/data/local/tmp/.multi-droid-desk`），
+## 为什么叫这个名字
+
+真正承重的是 **agent**。这个 skill 之所以存在，是因为**不止一个 agent** 在抢同一批设备，
+而不是某个 agent 需要给自己的手机配个助手。看到名字就应该能猜到意图：多个 agent、
+安卓设备、每个占一个共享工位。
+
+词序也是刻意的：先说对象（`multi-agent`），再说是哪个垂直领域（`droid`），最后才是比喻
+（`desk`）。别人在一列 skill 里扫过去，先看到「这是给谁用的」，再看到「它碰什么硬件」。
+
+这个意图也解释了它**不该**叫什么：
+
+| 没叫成 | 原因 |
+|---|---|
+| `android-device-lease`（1.0 的名字） | 只说了机制。它同时还管排队、崩溃回收、设备池、维护闸门——租约是做法，不是目的。 |
+| `android-device-manager` | `Device Manager` 是 Android Studio 自带的工具名（AVD、物理设备、云设备），必然混淆。 |
+| `droid-desk` | 已被一个 4900 星的「手机当 Linux 桌面」项目占用，另有一个 8 星的「本地 Android 开发助手」与本项目功能重叠。 |
+| `multi-droid-desk`（中间用过的名字） | 读起来像「多设备」，那是错的那根轴。管多设备的工具满地都是；协调多 agent 的几乎没有。 |
+| `multi-droid-agent-desk`（同样被否） | 长度一样，却把真正承重的词埋在中间。既然词序会被读，就让 `multi-agent` 打头。 |
+
+**代价也直说。** `multi-agent` 是生态里最挤的前缀（GitHub 约 20.7 万个仓库，而 `droid`
+只有约 3.1 万），放开头在裸的仓库搜索里确实吃亏。这个反对意见最终输掉了：这里的分辨度来自
+完整的三词串和它实际做的事，不是第一个词。搜「multi-agent」的人不会找到它；但那个有真实
+问题的人——多个 agent、一套安卓设备——读到这个名字就知道是它。
+
+设备端登记簿路径、本地镜像目录和 `MULTI_AGENT_DROID_DESK` 环境变量都叫同一个名字，
+只有一种拼法要记，也没有遗留路径要推理。
+
+这个 skill 把**租约登记簿放在设备本身上**（`/data/local/tmp/.multi-agent-droid-desk`），
 于是任何一个能用 `adb` 连进来的 agent，在任意主机上看到的都是同一份真相。
 不需要守护进程，不需要数据库，也没有会各自漂移的 host 侧锁文件。
 
@@ -39,44 +67,30 @@ $ python scripts/desk.py list
 
 ## 安装
 
-仓库根**不是**技能目录 —— 技能本体在 `multi-droid-desk/` 子目录里，
+仓库根**不是**技能目录 —— 技能本体在 `multi-agent-droid-desk/` 子目录里，
 因为仓库同时还要放 README、变更日志和许可证。先 clone，再把技能目录链接进 skills 目录：
 
 ```bash
-git clone https://github.com/Jayvinz/multi-droid-desk ~/src/multi-droid-desk
-ln -s ~/src/multi-droid-desk/multi-droid-desk \
-      ~/.workbuddy/skills/multi-droid-desk
+git clone https://github.com/Jayvinz/multi-agent-droid-desk ~/src/multi-agent-droid-desk
+ln -s ~/src/multi-agent-droid-desk/multi-agent-droid-desk \
+      ~/.workbuddy/skills/multi-agent-droid-desk
 ```
 
 Windows 上没有软链权限时，改为直接复制目录：
 
 ```bash
-git clone https://github.com/Jayvinz/multi-droid-desk "$HOME/src/multi-droid-desk"
-cp -r "$HOME/src/multi-droid-desk/multi-droid-desk" \
-      "$HOME/.workbuddy/skills/multi-droid-desk"
+git clone https://github.com/Jayvinz/multi-agent-droid-desk "$HOME/src/multi-agent-droid-desk"
+cp -r "$HOME/src/multi-agent-droid-desk/multi-agent-droid-desk" \
+      "$HOME/.workbuddy/skills/multi-agent-droid-desk"
 ```
 
 安装后 `SKILL.md` 必须恰好在一层目录下 ——
-`~/.workbuddy/skills/multi-droid-desk/SKILL.md`。如果嵌套成了
-`multi-droid-desk/multi-droid-desk/`，技能不会被发现。
+`~/.workbuddy/skills/multi-agent-droid-desk/SKILL.md`。如果嵌套成了
+`multi-agent-droid-desk/multi-agent-droid-desk/`，技能不会被发现。
 
-### 从 `android-device-lease` 升级（1.1.0 之前）
-
-1.1.0 改了名字，并把设备端登记簿从 `/data/local/tmp/.android-agent-lease` 移到
-`/data/local/tmp/.multi-droid-desk`。原因是旧名只说了「租约」这一个机制，
-没表达排队、崩溃回收和维护闸门。每台设备上要做两件事：
-
-```bash
-# 1. 删掉旧副本，避免两个技能同时响应
-rm -rf ~/.workbuddy/skills/android-device-lease
-
-# 2. 清掉旧版 agent 可能遗留的租约，再复查
-adb -s <serial> shell rm -rf /data/local/tmp/.android-agent-lease
-python ~/.workbuddy/skills/multi-droid-desk/scripts/desk.py doctor
-```
-
-如果旧登记簿里还压着活跃租约，`doctor` 会给出警告，不会让设备悄悄带着一个看不见的
-持有者卡在那里。它**不会**自动迁移或删除旧目录 —— 静默接管会让两套路径约定同时抢同一台设备。
+如果某台设备上还留着名字改动之前写的登记簿，手工删掉即可：
+`adb -s <serial> shell rm -rf /data/local/tmp/.multi-agent-droid-desk`。这个 skill 不查找、
+也不迁移任何遗留路径 —— 没有存量用户需要保护。
 
 依赖：`adb` 在 `PATH` 上（或设置了 `ANDROID_HOME`/`ANDROID_SDK_ROOT`），Python 3.8+。
 无第三方依赖。
@@ -84,13 +98,13 @@ python ~/.workbuddy/skills/multi-droid-desk/scripts/desk.py doctor
 验证本机与所有已连接设备都能承载登记簿（不带设备参数 —— 它会检查全部）：
 
 ```bash
-python ~/.workbuddy/skills/multi-droid-desk/scripts/desk.py doctor
+python ~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py doctor
 ```
 
 ## 快速开始
 
 ```bash
-LEASE=~/.workbuddy/skills/multi-droid-desk/scripts/desk.py
+LEASE=~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py
 
 python "$LEASE" list                                            # 谁占着什么
 python "$LEASE" acquire -d 21503 --mode interactive \
@@ -167,7 +181,7 @@ python "$LEASE" maintain -d 21503 --kind reboot --reason "kernel params" --wait 
 ## 仓库结构
 
 ```
-multi-droid-desk/            # 技能包本体 —— 发布的就是这个目录
+multi-agent-droid-desk/            # 技能包本体 —— 发布的就是这个目录
 ├── SKILL.md                     # frontmatter + 给 agent 的指令
 ├── _skillhub_meta.json          # 市场元数据（中英文描述、示例、标签）
 ├── assets/icon.png              # 512x512 列表图标
@@ -183,7 +197,7 @@ scripts/build_skillhub.py        # 校验并构建可上传的 zip
 
 ```bash
 python scripts/build_skillhub.py --check-only    # 只校验
-python scripts/build_skillhub.py                 # 校验并生成 dist/multi-droid-desk.zip
+python scripts/build_skillhub.py                 # 校验并生成 dist/multi-agent-droid-desk.zip
 python scripts/build_skillhub.py --tag v1.0.0    # 额外校验 tag 与版本一致
 ```
 
@@ -212,19 +226,19 @@ git push origin v1.0.0
 ```
 
 CI 会依次校验、构建、断言可复现、从 zip 内部对 `desk.py` 做冒烟测试，
-然后把 `multi-droid-desk.zip` 和对应的 `.sha256` 挂到 GitHub Release 上。
+然后把 `multi-agent-droid-desk.zip` 和对应的 `.sha256` 挂到 GitHub Release 上。
 下载这个 zip，直接在 SkillHub 控制台上传即可 —— **不要先解压，也不要把解压出来的
-文件夹重新打包**，否则会丢掉必需的 `multi-droid-desk/SKILL.md` 根层级。
+文件夹重新打包**，否则会丢掉必需的 `multi-agent-droid-desk/SKILL.md` 根层级。
 
 ## 开发
 
 ```bash
-python -m py_compile multi-droid-desk/scripts/desk.py
-python multi-droid-desk/scripts/desk.py doctor
+python -m py_compile multi-agent-droid-desk/scripts/desk.py
+python multi-agent-droid-desk/scripts/desk.py doctor
 ```
 
 用 `python scripts/build_skillhub.py` 构建可上传的 zip —— 它检查了什么见[发布](#发布)一节。
 
 ## 许可证
 
-MIT —— 见 [LICENSE](multi-droid-desk/LICENSE)。
+MIT —— 见 [LICENSE](multi-agent-droid-desk/LICENSE)。

@@ -1,4 +1,4 @@
-# Multi-Droid Desk
+# Multi-Droid Agent Desk
 
 [中文](README.zh-CN.md) | **English**
 
@@ -9,11 +9,48 @@ One machine, two agents, one phone: while agent A taps through a checkout flow, 
 `adb install` behind its back, and the screenshot that comes back is of the wrong screen. Or a
 tracer dies holding the device and nobody can use it again without unplugging it.
 
-The name is the scope: **multi** agent, **droid** device, **desk** the shared seat. A *lease* is
-the receipt that says you are sitting there right now. In Chinese: **多机工位**.
+The name is the scope: **multi-agent** — several agents contending, **droid** — Android
+devices, **desk** — the shared seat each one occupies. A *lease* is the receipt that says you
+are sitting there right now. In Chinese: **多 Agent 安卓工位**.
+
+## Why this name
+
+The load-bearing word is **agent**. This exists because *more than one* agent competes for the
+same devices — not because one agent needs a helper for its own phone. Reading the name, the
+intent should be clear before the first line of description: several agents, Android devices,
+one shared seat each.
+
+Word order matters, and it is deliberate: subject first (`multi-agent`), then the vertical
+(`droid`), then the metaphor (`desk`). Someone scanning a list of skills sees *who this is for*
+before *what hardware it touches*.
+
+That intent also explains what the name is *not*:
+
+| Not called | Why not |
+|---|---|
+| `android-device-lease` (the 1.0 name) | Names one mechanism. The skill also owns queueing, crash reclaim, device pools and maintenance gating — leasing is how it works, not what it is for. |
+| `android-device-manager` | `Device Manager` is Android Studio's own tool (AVDs, physical devices, cloud devices). Guaranteed confusion. |
+| `droid-desk` | Already a 4.9k-star Android-as-Linux-desktop project, plus an 8-star "local Android development companion" that overlaps with this one. |
+| `multi-droid-desk` (the intermediate name) | Reads as multi-*device*, which is the wrong axis. Plenty of tools already manage many devices; almost none arbitrate between many agents. |
+| `multi-droid-agent-desk` (rejected as well) | Same length as the final name but buries the axis that matters in the middle. If the word order is going to be read, lead with `multi-agent`. |
+
+**The tradeoff, stated plainly.** `multi-agent` is the most crowded prefix in the ecosystem
+(~207k repos on GitHub versus ~31k for `droid`), so leading with it costs discoverability in a
+raw repository search. That was the argument against this name, and it lost: distinctiveness
+here comes from the full three-word string and from what the skill does, not from the first
+token. Nobody searching for "multi-agent" finds this; somebody with the problem — several
+agents, one set of Android devices — reads the name and knows.
+
+The on-device registry path and the `MULTI_AGENT_DROID_DESK` environment variable still say
+`multi-agent-droid-desk`. That is deliberate, not a leftover: they are invisible to users, and
+renaming them would strand leases written by an earlier version for no benefit.
+
+If you arrived here looking for "run adb commands on my device", you do not need this. Every
+operation costs a lease and that is the point: it exists to keep agents from stepping on each
+other. For single-agent work where nobody else holds the device, plain `adb` is simpler.
 
 This skill puts a **lease registry on the device itself**
-(`/data/local/tmp/.multi-droid-desk`), so every agent on every host that can `adb` in sees
+(`/data/local/tmp/.multi-agent-droid-desk`), so every agent on every host that can `adb` in sees
 the same truth. No daemon, no database, no host-side lock files to drift out of sync.
 
 ```
@@ -40,47 +77,31 @@ $ python scripts/desk.py list
 
 ## Install
 
-The repo root is **not** the skill directory — the skill itself lives in `multi-droid-desk/`,
+The repo root is **not** the skill directory — the skill itself lives in `multi-agent-droid-desk/`,
 because the repo also carries a README, changelog and license. Clone, then link the skill
 directory into your skills folder:
 
 ```bash
-git clone https://github.com/Jayvinz/multi-droid-desk ~/src/multi-droid-desk
-ln -s ~/src/multi-droid-desk/multi-droid-desk \
-      ~/.workbuddy/skills/multi-droid-desk
+git clone https://github.com/Jayvinz/multi-agent-droid-desk ~/src/multi-agent-droid-desk
+ln -s ~/src/multi-agent-droid-desk/multi-agent-droid-desk \
+      ~/.workbuddy/skills/multi-agent-droid-desk
 ```
 
 On Windows without symlink privileges, copy the directory instead:
 
 ```bash
-git clone https://github.com/Jayvinz/multi-droid-desk "$HOME/src/multi-droid-desk"
-cp -r "$HOME/src/multi-droid-desk/multi-droid-desk" \
-      "$HOME/.workbuddy/skills/multi-droid-desk"
+git clone https://github.com/Jayvinz/multi-agent-droid-desk "$HOME/src/multi-agent-droid-desk"
+cp -r "$HOME/src/multi-agent-droid-desk/multi-agent-droid-desk" \
+      "$HOME/.workbuddy/skills/multi-agent-droid-desk"
 ```
 
 Installing must leave `SKILL.md` exactly one level deep —
-`~/.workbuddy/skills/multi-droid-desk/SKILL.md`. A nested
-`multi-droid-desk/multi-droid-desk/` will not be picked up.
+`~/.workbuddy/skills/multi-agent-droid-desk/SKILL.md`. A nested
+`multi-agent-droid-desk/multi-agent-droid-desk/` will not be picked up.
 
-### Upgrading from `android-device-lease` (pre-1.1)
-
-1.1.0 renamed the skill and moved the on-device registry from
-`/data/local/tmp/.android-agent-lease` to `/data/local/tmp/.multi-droid-desk`, because the old
-name only described the lease mechanism, not the queueing, reclaim and maintenance gating
-around it. Two things to do on each device:
-
-```bash
-# 1. drop the old copy so only one skill answers
-rm -rf ~/.workbuddy/skills/android-device-lease
-
-# 2. clear any lease an older agent left behind, then re-check
-adb -s <serial> shell rm -rf /data/local/tmp/.android-agent-lease
-python ~/.workbuddy/skills/multi-droid-desk/scripts/desk.py doctor
-```
-
-`doctor` warns when a pre-1.1 registry still holds a live lease, so a device won't quietly sit
-there with an invisible owner. It never migrates or deletes the old directory on its own —
-adopting it silently would let two path conventions race for the same device.
+If a device still has a registry from an earlier spelling of the name, remove it by hand —
+`adb -s <serial> shell rm -rf /data/local/tmp/.multi-agent-droid-desk`. The skill does not
+look for or migrate legacy paths; there is no installed base to protect.
 
 Requires `adb` on `PATH` (or `ANDROID_HOME`/`ANDROID_SDK_ROOT` set) and Python 3.8+.
 No third-party packages.
@@ -89,13 +110,13 @@ Verify the host and every attached device can host the registry (no device argum
 checks them all):
 
 ```bash
-python ~/.workbuddy/skills/multi-droid-desk/scripts/desk.py doctor
+python ~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py doctor
 ```
 
 ## Quick start
 
 ```bash
-LEASE=~/.workbuddy/skills/multi-droid-desk/scripts/desk.py
+LEASE=~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py
 
 python "$LEASE" list                                            # who holds what
 python "$LEASE" acquire -d 21503 --mode interactive \
@@ -175,7 +196,7 @@ they have drained. If they do not drain in `--wait`, **nothing happens** and the
 ## Repository layout
 
 ```
-multi-droid-desk/            # the skill package — this is what gets published
+multi-agent-droid-desk/            # the skill package — this is what gets published
 ├── SKILL.md                     # frontmatter + agent-facing instructions
 ├── _skillhub_meta.json          # marketplace metadata (zh/en descriptions, examples, tags)
 ├── assets/icon.png              # 512x512 listing icon
@@ -192,7 +213,7 @@ machine and in CI:
 
 ```bash
 python scripts/build_skillhub.py --check-only    # validate only
-python scripts/build_skillhub.py                 # validate + write dist/multi-droid-desk.zip
+python scripts/build_skillhub.py                 # validate + write dist/multi-agent-droid-desk.zip
 python scripts/build_skillhub.py --tag v1.0.0    # also enforce tag == version
 ```
 
@@ -221,15 +242,15 @@ git push origin v1.0.0
 ```
 
 CI validates, builds, asserts reproducibility, smoke-tests `desk.py` from inside the zip, and
-attaches `multi-droid-desk.zip` plus a `.sha256` to a GitHub Release. Download that zip and
+attaches `multi-agent-droid-desk.zip` plus a `.sha256` to a GitHub Release. Download that zip and
 upload it in the SkillHub console as-is — **do not unzip it first, and do not re-zip the
-extracted folder**, or the required `multi-droid-desk/SKILL.md` root layout is lost.
+extracted folder**, or the required `multi-agent-droid-desk/SKILL.md` root layout is lost.
 
 ## Development
 
 ```bash
-python -m py_compile multi-droid-desk/scripts/desk.py
-python multi-droid-desk/scripts/desk.py doctor
+python -m py_compile multi-agent-droid-desk/scripts/desk.py
+python multi-agent-droid-desk/scripts/desk.py doctor
 ```
 
 Build the uploadable zip with `python scripts/build_skillhub.py` — see
@@ -237,4 +258,4 @@ Build the uploadable zip with `python scripts/build_skillhub.py` — see
 
 ## License
 
-MIT — see [LICENSE](multi-droid-desk/LICENSE).
+MIT — see [LICENSE](multi-agent-droid-desk/LICENSE).

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""multi-droid-desk - multi-agent arbitration for shared Android devices.
+"""multi-agent-droid-desk - multi-agent arbitration for shared Android devices.
 
 WHY ON THE DEVICE
-    The registry lives at /data/local/tmp/.multi-droid-desk so it is shared by
+    The registry lives at /data/local/tmp/.multi-agent-droid-desk so it is shared by
     every agent on every host that can reach the device over adb. Mutual
     exclusion uses `mkdir`, which is an atomic create-if-not-exists on Android:
     exactly one caller creates the directory, so exactly one wins. No daemon, no
@@ -46,14 +46,12 @@ from datetime import datetime
 
 # --------------------------------------------------------------- constants
 
-REG_ROOT = "/data/local/tmp/.multi-droid-desk"
-LOCAL_STATE = os.path.join(os.path.expanduser("~"), ".workbuddy", "multi-droid-desk")
-
-# Pre-1.1 releases shipped as "android-device-lease" and used a different
-# registry path. If a device still has the old registry and nothing has claimed
-# the new one yet, reuse the old directory so a rename does not strand leases
-# held by agents that have not upgraded.
-LEGACY_REG_ROOT = "/data/local/tmp/.android-agent-lease"
+# Registry lives on the device, outside every app sandbox, so it survives
+# `adb install`, app reinstall and even a script redeploy. Both paths carry the
+# full skill name; there is no shorter alias and no legacy fallback, because
+# nothing has ever shipped to anyone else.
+REG_ROOT = "/data/local/tmp/.multi-agent-droid-desk"
+LOCAL_STATE = os.path.join(os.path.expanduser("~"), ".workbuddy", "multi-agent-droid-desk")
 
 #                  mode          class      default priority
 MODES = {
@@ -483,21 +481,6 @@ def ensure_registry(serial):
         die("cannot create the registry on %s.\n"
             "/data/local/tmp must be writable (normal on stock, userdebug and emulators).\n"
             "Run: desk.py doctor" % serial)
-
-
-def warn_legacy_registry(serial):
-    """Point out a pre-1.1 registry, without silently adopting or deleting it.
-
-    A rename must not make an older agent's lease invisible, but adopting the
-    old directory automatically would let two different path conventions race
-    for the same device. Report it once so the human can drain and migrate.
-    """
-    if (dev_read(serial, LEGACY_REG_ROOT + "/dev/" + safe_name(serial) + "/owner") or "").strip():
-        warn("%s still has a pre-1.1 registry at %s with a live lease.\n"
-             "Run `desk.py release --device %s` under the old skill, or clear it with\n"
-             "  adb -s %s shell rm -rf %s\n"
-             "before relying on %s."
-             % (serial, LEGACY_REG_ROOT, serial, serial, LEGACY_REG_ROOT, REG_ROOT))
 
 
 def _json_lines(raw):
@@ -2223,7 +2206,6 @@ def cmd_doctor(args):
                 print("    - " + p)
         else:
             print("%-24s %-9s OK" % (s, d["model"] or "?"))
-        warn_legacy_registry(s)
     print("\nregistry : %s" % REG_ROOT)
     print("mirror   : %s" % LOCAL_STATE)
     return 0 if bad == 0 else 1
@@ -2235,7 +2217,7 @@ def cmd_watch(args):
             if not args.once:
                 os.system("cls" if os.name == "nt" else "clear")
             print(datetime.now().strftime("%H:%M:%S")
-                  + "  multi-droid-desk  (ctrl-c to stop)")
+                  + "  multi-agent-droid-desk  (ctrl-c to stop)")
             print("-" * 96)
             try:
                 cmd_list(argparse.Namespace(json=False))

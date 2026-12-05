@@ -1,27 +1,36 @@
 ---
-name: multi-droid-desk
+name: multi-agent-droid-desk
 description: Coordinate multiple agents that share Android devices over adb, using a lease registry kept on the device itself, and assign devices from a pool when any of several will do - take a free one, keep the same device for the same agent across tasks, and queue only when every member is taken. Use before any operation another agent, branch or worktree might also need, including adb install/push/pull, logcat or dumpsys loops, screencap, UI automation, appium, uiautomator, frida tracing, force-stop, settings and permission changes, plus reboot, shutdown, remount, and wipe. It takes leases, heartbeats while holding, queues politely, reclaims leases from dead agents, and gates destructive maintenance. Trigger on 设备被占用, 排队用设备, 独占设备, 谁在用这台设备, 哪台设备空着, 分配一台设备, 指定设备, 重启设备, device lease, device pool, which device is free. Skip for host-only work such as gradle, git, or editing source.
-version: 1.2.0
+version: 1.3.0
 license: MIT
 agent_created: true
 ---
 
-# Multi-Droid Desk（多机工位）
+# Multi-Agent Droid Desk（多 Agent 安卓工位）
 
 Think of each Android device as a **desk** — one seat, first come first served. Several agents
 share those desks. Without arbitration: half-installed APKs, screenshots of the wrong screen,
 a tracer that kills the app under test, or a device claimed forever by a dead agent. The
-registry lives **on the device** (`/data/local/tmp/.multi-droid-desk`), so every agent that can
+registry lives **on the device** (`/data/local/tmp/.multi-agent-droid-desk`), so every agent that can
 adb in sees the same truth. Mutual exclusion is `mkdir` (atomic create-if-new).
 
-The name says the scope: **multi** agent, **droid** device, **desk** the shared seat. A *lease*
-is the mechanism — the receipt that says you are sitting at that desk right now.
+**What the name means.** Every part is load-bearing: **multi-agent** = several agents contending,
+which is the whole reason this exists (not one agent needing a helper for its own phone);
+**droid** = Android devices; **desk** = the shared seat an agent occupies. A *lease* is only
+the mechanism — the receipt that says you are sitting at that desk right now.
+
+The registry path, the local mirror, and the `MULTI_AGENT_DROID_DESK` environment variable all
+carry the same name, so there is one spelling to remember and no legacy path to reason about.
+
+If you are looking for "run adb commands on my device", you do not need this. It costs a lease
+per operation and it exists to stop agents from stepping on each other. Skip it for single-agent
+work where nobody else holds the device.
 
 **Token discipline.** Every command prints one short line. Do not re-run `status` "to be sure",
 do not loop `list`, and trust exit codes instead of parsing text.
 
 ```bash
-LEASE="${MULTI_DROID_DESK:-$HOME/.workbuddy/skills/multi-droid-desk/scripts/desk.py}"
+LEASE="${MULTI_AGENT_DROID_DESK:-$HOME/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py}"
 ```
 
 ## Take a lease when you touch the device

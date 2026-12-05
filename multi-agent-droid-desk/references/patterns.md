@@ -10,7 +10,7 @@ Any task that can outlive the TTL (150s default) needs a heartbeat. Run one in t
 while your main work proceeds.
 
 ```bash
-LEASE="${MULTI_DROID_DESK:-$HOME/.workbuddy/skills/multi-droid-desk/scripts/desk.py}"
+LEASE="${MULTI_AGENT_DROID_DESK:-$HOME/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py}"
 LID=$(python "$LEASE" acquire --device 21503 --mode analysis --task "trace cold start" \
         --eta 900 --json | python -c 'import json,sys;print(json.load(sys.stdin)["lease_id"])')
 
@@ -119,9 +119,9 @@ one to preempt.
 When the tool is unavailable, the registry is readable by hand:
 
 ```bash
-adb shell cat /data/local/tmp/.multi-droid-desk/dev/127.0.0.1_21503/owner
-adb shell ls  /data/local/tmp/.multi-droid-desk/dev/127.0.0.1_21503/readers
-adb shell cat /data/local/tmp/.multi-droid-desk/dev/127.0.0.1_21503/events.jsonl
+adb shell cat /data/local/tmp/.multi-agent-droid-desk/dev/127.0.0.1_21503/owner
+adb shell ls  /data/local/tmp/.multi-agent-droid-desk/dev/127.0.0.1_21503/readers
+adb shell cat /data/local/tmp/.multi-agent-droid-desk/dev/127.0.0.1_21503/events.jsonl
 ```
 
 Read-only inspection is safe. Never `rm` a holder file: you would bypass the gate and two

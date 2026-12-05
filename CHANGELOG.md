@@ -4,9 +4,9 @@ All notable changes to this skill are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.2.0] - 2026-12-05
+## [1.3.0] - 2026-12-05
 
-Device pools: hand out any of several devices instead of naming one.
+Device pools, plus the final name.
 
 ### Added
 
@@ -24,10 +24,29 @@ Device pools: hand out any of several devices instead of naming one.
 
 ### Changed
 
+- **Name: `multi-agent-droid-desk`.** Subject first (`multi-agent`), then the vertical
+  (`droid`), then the metaphor (`desk`). Earlier in development it was `android-device-lease`,
+  which named one mechanism while the skill also owns queueing, crash reclaim, pools and
+  maintenance gating; then `multi-droid-desk`, which read as multi-*device* — the wrong axis.
+  Nothing had been published under either name, so this is not a migration, just the name the
+  first release carries. Chinese name: **多 Agent 安卓工位**.
+- Every user-visible identifier follows the name, with no aliases left behind: on-device registry
+  `/data/local/tmp/.multi-agent-droid-desk`, local mirror `~/.workbuddy/multi-agent-droid-desk`,
+  environment variable `MULTI_AGENT_DROID_DESK`, script `scripts/desk.py`, package
+  `dist/multi-agent-droid-desk.zip`.
 - Agent identity is now stable across commands. It was `user-pid`, and the pid changes on every
   invocation, so "the same agent" was not representable and affinity could not work. It now uses
   an explicit `LEASE_AGENT`, else the host session id, else user plus working directory. Short
   form is `sess-<first 8 hex>`, keeping `list` readable.
+- Positioning in the metadata description now says *ordering layer for multiple agents sharing
+  Android devices during development*, instead of *lease arbitration*.
+
+### Removed
+
+- The pre-1.1 legacy-registry probe. `doctor` used to inspect `/data/local/tmp/.android-agent-lease`
+  for a leftover lease and warn about it. With no installed base, that path only ever existed on
+  machines used during development, and carrying three registry conventions for zero users is
+  pure cost. `doctor` now reports exactly one path.
 
 ### Fixed
 
@@ -35,41 +54,6 @@ Device pools: hand out any of several devices instead of naming one.
   projects and `pool list` reported "no pools" right after `pool add` had succeeded. Keys are now
   normalised to forward slashes and case-folded on Windows, with automatic migration of existing
   entries.
-
-## [1.1.0] - 2026-12-05
-
-Renamed from `android-device-lease` to `multi-droid-desk`. The old name described one mechanism
-(leases) but the skill also owns queueing, crash reclaim, maintenance gating and the
-`doctor`/`watch`/`log` surface — it manages shared desks during development, not just a lease
-ledger. Chinese name: **多机工位**.
-
-### Changed
-
-- Skill, repository and package name: `multi-droid-desk`; main script `lease.py` → `desk.py`.
-- On-device registry moved to `/data/local/tmp/.multi-droid-desk`.
-- Environment variable `ANDROID_DEVICE_LEASE` → `MULTI_DROID_DESK`.
-- Positioning in the metadata description now says *ordering layer for multiple agents sharing
-  Android devices during development*, instead of *lease arbitration*.
-
-### Added
-
-- `doctor` warns when a pre-1.1 registry at `/data/local/tmp/.android-agent-lease` still holds a
-  live lease, so a rename cannot leave a device invisibly occupied. Migration is reported, never
-  performed silently: adopting the old directory automatically would let two path conventions
-  race for the same device.
-
-### Migration
-
-Breaking for anything pinned to the old names. On each device:
-
-```bash
-rm -rf ~/.workbuddy/skills/android-device-lease
-adb -s <serial> shell rm -rf /data/local/tmp/.android-agent-lease
-python ~/.workbuddy/skills/multi-droid-desk/scripts/desk.py doctor
-```
-
-### Fixed
-
 - The build now rejects CRLF in any packaged text file. `.gitattributes` declares `eol=lf`, but
   that only governs what Git writes: a rename performed outside Git left CRLF in the working
   tree, so Windows packed different bytes than Linux and the two hashes disagreed. This is the
@@ -81,7 +65,7 @@ First public release.
 
 ### Added
 
-- Device-side lease registry at `/data/local/tmp/.multi-droid-desk`, shared by every agent
+- Device-side lease registry at `/data/local/tmp/.multi-agent-droid-desk`, shared by every agent
   that can `adb` into the device. Mutual exclusion via atomic `mkdir`, so no daemon or
   host-side lock file is needed.
 - Two contention classes: `exclusive` (`interactive`, `analysis`, `exclusive`) and `concurrent`
@@ -108,7 +92,7 @@ First public release.
 - `scripts/build_skillhub.py`, a single build entry point that validates the package the way
   SkillHub does (single-line description, `agent_created`, version agreement, icon size and
   shape, reachable bundled paths, compilable scripts) and emits a byte-reproducible zip with
-  the required `multi-droid-desk/` root layout.
+  the required `multi-agent-droid-desk/` root layout.
 - GitHub Actions CI: validation on pull requests, build plus reproducibility and runtime
   smoke test on `main`, and a release with the uploadable zip and its SHA-256 on `v*.*.*` tags.
 
