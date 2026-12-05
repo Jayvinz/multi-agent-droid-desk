@@ -1,0 +1,19 @@
+# Repo housekeeping
+.workbuddy/
+*.log
+
+# Build output
+dist/
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini

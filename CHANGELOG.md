@@ -1,0 +1,36 @@
+# Changelog
+
+All notable changes to this skill are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-12-05
+
+First public release.
+
+### Added
+
+- Device-side lease registry at `/data/local/tmp/.android-agent-lease`, shared by every agent
+  that can `adb` into the device. Mutual exclusion via atomic `mkdir`, so no daemon or
+  host-side lock file is needed.
+- Two contention classes: `exclusive` (`interactive`, `analysis`, `exclusive`) and `concurrent`
+  (`background`, `shared`), with per-mode default priorities.
+- Heartbeat + TTL liveness. A lease whose owner died is reclaimed automatically; a lease that
+  merely overruns its `--eta` is reported as `OVERDUE` but never revoked.
+- Priority queue with polling and backoff, plus preemption notices (`STOP SOON`, `WRAP UP`)
+  delivered through the heartbeat response.
+- `maintain` gate for session-destroying operations (reboot, shutdown, recovery, bootloader,
+  remount, wipe, custom): closes the door first, then drains holders, then acts. Draining
+  timeouts leave the device untouched.
+- `boot_id` generation check, so a barrier left behind by a reboot cannot lock a device forever.
+- Four-level device resolution (exact serial, `_`/`:` normalisation, serial prefix, model or
+  product, case-insensitive substring) with an error instead of a guess on ambiguity.
+- Hot-plug handling: `--online-wait` on every device-taking command and a dedicated
+  `wait-online --ready` that waits for `sys.boot_completed=1`, not just an adb connection.
+  A device that disappears yields exit `7`, distinct from the exit `5` lease-lost signal.
+- `run` subcommand that brackets an arbitrary host command with acquire/release so a lease
+  cannot leak.
+- `doctor` for host and device preflight (adb, clock, `mkdir` atomicity, writability), and
+  `watch` for a live dashboard plus `log` for the per-device event history.
+- Reference guide covering heartbeat loops, multi-device fan-out, headless CI use, and a
+  troubleshooting decision tree.

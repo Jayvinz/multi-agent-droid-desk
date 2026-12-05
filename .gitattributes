@@ -1,0 +1,5 @@
+# Normalise line endings so the packaged zip is byte-stable across platforms.
+* text=auto eol=lf
+
+*.png binary
+*.zip binary
