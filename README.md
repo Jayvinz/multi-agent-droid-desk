@@ -30,7 +30,8 @@ emulator-5554  FREE
 ## Install
 
 ```bash
-git clone <this-repo> ~/.workbuddy/skills/android-device-lease
+git clone https://github.com/Jayvinz/android-device-lease \
+  ~/.workbuddy/skills/android-device-lease
 ```
 
 Requires `adb` on `PATH` (or `ANDROID_HOME`/`ANDROID_SDK_ROOT` set) and Python 3.8+.
@@ -115,13 +116,14 @@ android-device-lease/            # the skill package — this is what gets publi
 
 ```bash
 python -m py_compile android-device-lease/scripts/lease.py
-python android-device-lease/scripts/lease.py doctor --device <serial>
+python android-device-lease/scripts/lease.py doctor
 ```
 
 Packaging for SkillHub:
 
 ```bash
-python <skill-creator>/scripts/package_skill.py android-device-lease ./dist
+# Adjust the path to wherever skill-creator lives on your machine.
+python "$SKILL_CREATOR/scripts/package_skill.py" android-device-lease ./dist
 ```
 
 ## License
