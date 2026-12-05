@@ -90,27 +90,11 @@ Only the skill package is installed; `scripts/` and the other repo scaffolding s
 
 ### GUI install (WorkBuddy)
 
-If you use WorkBuddy, the marketplace can do the clone-and-link step for you. Three clicks:
+The marketplace does the clone-and-link for you:
 
 <img src="assets/workbuddy-skill-install.png" width="720" alt="Installing the skill from the WorkBuddy Skills tab: open Experts / Skills / Connectors, click Skills, search for the name, then click + on the card">
 
-1. Click **专家·技能·连接器** (Experts · Skills · Connectors) in the left sidebar, then the **技能**
-   (Skills) tab at the top.
-2. Type **Multi-Agent Android Desk** into the search box.
-3. Click the **`+`** button on the right of the card.
-
-Two things about that screen are easy to misread:
-
-- The **推荐** (Recommended) tab is selected by default and shows `0` — the installed listing lives
-  under the **SkillHub** tab next to it, which is where the `1` is. Switch tabs before concluding
-  the skill is missing.
-- The `+` sits inside the card, on the right edge. The card title is not a button.
-
-The `2 次下载 / 0 人收藏` line is marketplace telemetry, not a health signal — a recently published
-skill shows a low count no matter how well it works.
-
-After installing, run the verification below. The GUI path puts files in the same place as the
-manual one (the SKILL.md one level deep), so `doctor` works identically either way.
+The listing is under the **SkillHub** tab, not the default **推荐** tab, which shows `0`.
 
 ### Requirements
 

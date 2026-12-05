@@ -13,11 +13,10 @@ All notable changes to this skill are documented here. The format follows
   land the skill in the same place, so the order implied a preference that does not exist. Manual
   is the path that works everywhere including CI; GUI is the shortcut for people already in
   WorkBuddy, so it now follows.
-- The GUI section calls out two things the screenshot makes easy to misread: the **推荐**
-  (Recommended) tab is selected by default and shows `0` results, while the real listing sits under
-  the **SkillHub** tab; and the install control is the `+` on the card's right edge, not the title.
-  Both were observed on the actual marketplace screen, and either one can make a user conclude the
-  skill is missing when it is right there.
+- The screenshot carries the three steps on its own, so the numbered walkthrough is gone. One line
+  survives because the screen actively misleads: the **推荐** (Recommended) tab is selected by
+  default and shows `0` results, while the real listing sits under the **SkillHub** tab. Without
+  that sentence a reader concludes the skill is missing while looking straight at it.
 
 ---
 
