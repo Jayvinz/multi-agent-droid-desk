@@ -34,3 +34,9 @@ First public release.
   `watch` for a live dashboard plus `log` for the per-device event history.
 - Reference guide covering heartbeat loops, multi-device fan-out, headless CI use, and a
   troubleshooting decision tree.
+- `scripts/build_skillhub.py`, a single build entry point that validates the package the way
+  SkillHub does (single-line description, `agent_created`, version agreement, icon size and
+  shape, reachable bundled paths, compilable scripts) and emits a byte-reproducible zip with
+  the required `android-device-lease/` root layout.
+- GitHub Actions CI: validation on pull requests, build plus reproducibility and runtime
+  smoke test on `main`, and a release with the uploadable zip and its SHA-256 on `v*.*.*` tags.

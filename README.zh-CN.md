@@ -131,7 +131,48 @@ android-device-lease/            # 技能包本体 —— 发布的就是这个�
 ├── assets/icon.png              # 512x512 列表图标
 ├── references/patterns.md       # 心跳循环、多设备分派、CI、排查
 └── scripts/lease.py             # 实现，仅标准库
+scripts/build_skillhub.py        # 校验并构建可上传的 zip
+.github/workflows/build.yml      # CI：PR 校验、main 构建、打 tag 发布
 ```
+
+## 发布
+
+`scripts/build_skillhub.py` 是唯一的构建入口，本机和 CI 用法完全一致：
+
+```bash
+python scripts/build_skillhub.py --check-only    # 只校验
+python scripts/build_skillhub.py                 # 校验并生成 dist/android-device-lease.zip
+python scripts/build_skillhub.py --tag v1.0.0    # 额外校验 tag 与版本一致
+```
+
+出现下列情况它会拒绝构建 —— 这些都会导致上传被拒、或在装好后行为异常：
+
+| 检查项 | 为什么重要 |
+|---|---|
+| `description` 必须是单行 | SkillHub 逐行读取 frontmatter，折叠块（`>-`）会被存成字面量 `>-` |
+| `description` 里不能有 `: ` | 平台能容忍，但会破坏严格的 YAML 解析器 |
+| 必须有 `agent_created: true` | 缺了它 `skill_manage` 以后无法编辑这个技能 |
+| 三处版本必须一致 | `SKILL.md`、`_skillhub_meta.json`、git tag 要对得上 |
+| `source` 不能是 `marketplace` | 应用会**删除**那种声称 `marketplace` 却没有 `installedAt` 的已安装目录 |
+| 图标是正方形 PNG，256–2048 px | 太小的图标在列表里会糊 |
+| `SKILL.md` 里提到的每个打包路径都要真的打进去 | 悬空引用会让 agent 运行时报错 |
+| `scripts/*.py` 能通过编译 | 否则语法错误会静默地一起发出去 |
+
+构建完成后，它会重新打开 zip，按平台的方式再验一遍 —— `SKILL.md` 在可被发现的层级、
+只有一个顶层目录、没有构建垃圾、frontmatter 完整 —— 然后打印 SHA-256。
+构建是可复现的：同一个 commit 产出字节完全一致的 zip。
+
+### 发布一个版本
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+CI 会依次校验、构建、断言可复现、从 zip 内部对 `lease.py` 做冒烟测试，
+然后把 `android-device-lease.zip` 和对应的 `.sha256` 挂到 GitHub Release 上。
+下载这个 zip，直接在 SkillHub 控制台上传即可 —— **不要先解压，也不要把解压出来的
+文件夹重新打包**，否则会丢掉必需的 `android-device-lease/SKILL.md` 根层级。
 
 ## 开发
 
@@ -140,12 +181,7 @@ python -m py_compile android-device-lease/scripts/lease.py
 python android-device-lease/scripts/lease.py doctor
 ```
 
-打包发布到 SkillHub：
-
-```bash
-# 把路径换成你机器上 skill-creator 的实际位置。
-python "$SKILL_CREATOR/scripts/package_skill.py" android-device-lease ./dist
-```
+用 `python scripts/build_skillhub.py` 构建可上传的 zip —— 它检查了什么见[发布](#发布)一节。
 
 ## 许可证
 
