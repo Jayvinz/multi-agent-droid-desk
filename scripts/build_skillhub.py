@@ -281,6 +281,25 @@ def check_python_syntax(files):
 # zip
 # --------------------------------------------------------------------------- #
 
+def check_line_endings(files):
+    """Text files must be LF in the working tree, not CRLF.
+
+    `.gitattributes` declares `eol=lf`, but that only applies when Git writes
+    the file. A rename or copy done outside Git leaves CRLF on disk, and the
+    build then packs different bytes on Windows than on Linux. Catch it here
+    instead of in a confusing cross-platform hash mismatch.
+    """
+    problems = []
+    for rel in files:
+        if rel.suffix in (".png", ".jpg", ".zip", ".ico"):
+            continue
+        data = (SKILL_DIR / rel).read_bytes()
+        if b"\r\n" in data:
+            problems.append("%s has CRLF line endings; the package must be LF "
+                            "(run: git add --renormalize .)" % rel)
+    return problems
+
+
 def build_zip(files, out_path, version):
     """Deterministic zip: fixed timestamps, sorted order, deflate.
 
@@ -383,6 +402,7 @@ def main():
         problems = problems + meta_problems + icon_problems
         problems += check_references(files, info["body"])
         problems += check_python_syntax(files)
+        problems += check_line_endings(files)
 
         if args.tag:
             tag = args.tag.strip()
