@@ -115,19 +115,19 @@ python ~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py doctor
 ## 快速开始
 
 ```bash
-LEASE=~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py
+DROID=~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py   # 脚本路径；占用 id 是 --lease 后面的值
 
-python "$LEASE" list                                            # 谁占着什么
-python "$LEASE" acquire -d 21503 --mode interactive \
+python "$DROID" list                                            # 谁占着什么
+python "$DROID" acquire -d 21503 --mode interactive \
     --task "tap through checkout" --eta 300                     # 占用
-python "$LEASE" heartbeat -d 21503 --lease L-abc123             # 保持存活
-python "$LEASE" release   -d 21503 --lease L-abc123 --outcome ok
+python "$DROID" heartbeat -d 21503 --lease L-abc123             # 保持存活
+python "$DROID" release   -d 21503 --lease L-abc123 --outcome ok
 ```
 
 或者用一个命令把占用包起来，这样永远不会泄漏：
 
 ```bash
-python "$LEASE" run -d 21503 --mode analysis --task "trace cold start" --eta 600 -- \
+python "$DROID" run -d 21503 --mode analysis --task "trace cold start" --eta 600 -- \
     adb -s 21503 logcat -d -t 200 > logcat.txt
 ```
 
@@ -183,7 +183,7 @@ python scripts/desk.py pool list                                      # 成员�
 重启会摧毁每个 agent 的会话，所以它有自己的原语：
 
 ```bash
-python "$LEASE" maintain -d 21503 --kind reboot --reason "kernel params" --wait 180
+python "$DROID" maintain -d 21503 --kind reboot --reason "kernel params" --wait 180
 ```
 
 它先关入口（新请求拿到退出码 6），请持有者收尾，等他们排空后才动手。

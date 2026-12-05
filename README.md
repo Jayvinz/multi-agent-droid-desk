@@ -129,19 +129,19 @@ python ~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py doctor
 ## Quick start
 
 ```bash
-LEASE=~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py
+DROID=~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py   # the script; occupancy ids are the --lease values
 
-python "$LEASE" list                                            # who holds what
-python "$LEASE" acquire -d 21503 --mode interactive \
+python "$DROID" list                                            # who holds what
+python "$DROID" acquire -d 21503 --mode interactive \
     --task "tap through checkout" --eta 300                     # take it
-python "$LEASE" heartbeat -d 21503 --lease L-abc123             # keep it alive
-python "$LEASE" release   -d 21503 --lease L-abc123 --outcome ok
+python "$DROID" heartbeat -d 21503 --lease L-abc123             # keep it alive
+python "$DROID" release   -d 21503 --lease L-abc123 --outcome ok
 ```
 
 Or bracket a command so the lease can never leak:
 
 ```bash
-python "$LEASE" run -d 21503 --mode analysis --task "trace cold start" --eta 600 -- \
+python "$DROID" run -d 21503 --mode analysis --task "trace cold start" --eta 600 -- \
     adb -s 21503 logcat -d -t 200 > logcat.txt
 ```
 
@@ -199,7 +199,7 @@ Exit 7 is not exit 5. `7` means unreachable — your lease is probably still you
 A reboot destroys every agent's session, so it gets its own primitive:
 
 ```bash
-python "$LEASE" maintain -d 21503 --kind reboot --reason "kernel params" --wait 180
+python "$DROID" maintain -d 21503 --kind reboot --reason "kernel params" --wait 180
 ```
 
 It closes the door first (new acquires get exit 6), asks holders to wrap up, and only acts once

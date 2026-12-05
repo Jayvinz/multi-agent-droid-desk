@@ -40,8 +40,10 @@ Only skip this for work that never touches a device: gradle, git, editing source
 do not loop `list`, and trust exit codes instead of parsing text. The exception is `run`, which
 also echoes the wrapped command's own output.
 
+`DROID` below is the script path, nothing else — an occupancy id is always `--lease <id>`:
+
 ```bash
-LEASE="${MULTI_AGENT_DROID_DESK:-$HOME/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py}"
+DROID="${MULTI_AGENT_DROID_DESK:-$HOME/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py}"
 ```
 
 ## Take a lease when you touch the device
@@ -58,7 +60,7 @@ Skip only for host-only work or an image the user already gave you.
 invalidates it.
 
 ```bash
-python "$LEASE" acquire --device 21503 --mode interactive --task "tap through checkout" --eta 300
+python "$DROID" acquire --device 21503 --mode interactive --task "tap through checkout" --eta 300
 ```
 
 - `--task` is shown to other agents; make it useful ("checkout, needs screen untouched").
@@ -80,11 +82,11 @@ some phone", the pool is the whole point: take whichever is free, and only queue
 one is taken.
 
 ```bash
-python "$LEASE" pool add lab --match 21503 --match d7b5cbfe   # once per project
-python "$LEASE" pool add emu --match emulator                 # or by model
+python "$DROID" pool add lab --match 21503 --match d7b5cbfe   # once per project
+python "$DROID" pool add emu --match emulator                 # or by model
 
-python "$LEASE" acquire --pool lab --mode interactive --task "checkout flow" --eta 300
-python "$LEASE" pool list                                     # members, occupancy, your last
+python "$DROID" acquire --pool lab --mode interactive --task "checkout flow" --eta 300
+python "$DROID" pool list                                     # members, occupancy, your last
 ```
 
 Behaviour, in order:
@@ -115,9 +117,9 @@ Do **not** build your own reconnect loop. One flag handles it, and every device-
 command accepts it:
 
 ```bash
-python "$LEASE" acquire --device 21503 --mode interactive --task "verify login" \
+python "$DROID" acquire --device 21503 --mode interactive --task "verify login" \
   --eta 240 --online-wait 120
-python "$LEASE" wait-online --device 21503 --ready --timeout 300
+python "$DROID" wait-online --device 21503 --ready --timeout 300
 ```
 
 | what happened | response |
@@ -173,14 +175,14 @@ device from you.
 ## Release
 
 ```bash
-python "$LEASE" release --device 21503 --lease <id> --outcome ok
+python "$DROID" release --device 21503 --lease <id> --outcome ok
 ```
 
 Always release, including on failure (`--outcome fail --note "..."`). If you cannot guarantee
 that, use `run` instead — it brackets acquire/release around any command:
 
 ```bash
-python "$LEASE" run --device 21503 --mode analysis --task "trace cold start" --eta 600 -- \
+python "$DROID" run --device 21503 --mode analysis --task "trace cold start" --eta 600 -- \
   adb -s 21503 shell am start -n com.example/.Main
 ```
 
@@ -191,7 +193,7 @@ so it needs its own primitive: `maintain`. It **closes the door first**, then dr
 work, then acts. Waiting first would never finish, because new jobs keep arriving.
 
 ```bash
-python "$LEASE" maintain --device 21503 --kind reboot --reason "kernel params" --wait 180
+python "$DROID" maintain --device 21503 --kind reboot --reason "kernel params" --wait 180
 ```
 
 | kind | does |
@@ -217,8 +219,8 @@ python "$LEASE" maintain --device 21503 --kind reboot --reason "kernel params" -
 ## Recovering a wedged device
 
 ```bash
-python "$LEASE" list                    # FREE / STALE / <mode> / SHARED / CLOSED
-python "$LEASE" status --device 21503   # --json gives {owner,readers,queue,maintenance}
+python "$DROID" list                    # FREE / STALE / <mode> / SHARED / CLOSED
+python "$DROID" status --device 21503   # --json gives {owner,readers,queue,maintenance}
 ```
 
 `STALE` = holder stopped heartbeating; the next acquire reclaims it automatically, no action

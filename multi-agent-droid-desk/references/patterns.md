@@ -14,14 +14,15 @@ Any task that can outlive the TTL (150s default) needs a heartbeat. Run one in t
 while your main work proceeds.
 
 ```bash
-# Point this at wherever the skill is installed; MULTI_AGENT_DROID_DESK wins if set.
-LEASE="${MULTI_AGENT_DROID_DESK:-$HOME/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py}"
-LID=$(python "$LEASE" acquire --device 21503 --mode analysis --task "trace cold start" \
+# $DROID is the script path (MULTI_AGENT_DROID_DESK wins if set); an occupancy id is $LID.
+# Point it at wherever the skill is installed.
+DROID="${MULTI_AGENT_DROID_DESK:-$HOME/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py}"
+LID=$(python "$DROID" acquire --device 21503 --mode analysis --task "trace cold start" \
         --eta 900 --json | python -c 'import json,sys;print(json.load(sys.stdin)["lease"])')
 
 # heartbeat every 45s until the work is done
 ( while sleep 45; do
-    python "$LEASE" heartbeat --device 21503 --lease "$LID" >/dev/null || exit 0
+    python "$DROID" heartbeat --device 21503 --lease "$LID" >/dev/null || exit 0
   done ) &
 HB=$!
 
@@ -29,7 +30,7 @@ HB=$!
 adb -s 21503 logcat -d -t 200 > /tmp/logcat.txt
 
 kill $HB 2>/dev/null
-python "$LEASE" release --device 21503 --lease "$LID" --outcome ok
+python "$DROID" release --device 21503 --lease "$LID" --outcome ok
 ```
 
 If the heartbeat exits non-zero, the lease is gone (`LOST`) — stop touching the device.
@@ -48,7 +49,7 @@ Two leases from one agent are only allowed within the *concurrent* class (`backg
 work and release in one call, and it releases even when your work throws),
 
 ```bash
-python "$LEASE" run --device 21503 --mode analysis --task "trace cold start" --eta 900 -- \
+python "$DROID" run --device 21503 --mode analysis --task "trace cold start" --eta 900 -- \
   bash -c 'adb -s 21503 shell am force-stop com.example && adb -s 21503 logcat -c && adb -s 21503 shell am start -n com.example/.Main'
 ```
 
@@ -63,7 +64,7 @@ unambiguous: a failed acquire prints nothing and exits before the JSON exists, w
 run always emits one object carrying `{"rc": <inner code>}`.
 
 ```bash
-OUT=$(python "$LEASE" run --device 21503 --mode analysis --task "suite" --json -- my-suite)
+OUT=$(python "$DROID" run --device 21503 --mode analysis --task "suite" --json -- my-suite)
 RC=$?
 if [ -z "$OUT" ]; then echo "never got the device (rc=$RC)"; exit 1; fi
 echo "suite returned $(echo "$OUT" | python -c 'import json,sys;print(json.load(sys.stdin)["rc"])')"
@@ -78,7 +79,7 @@ in parallel — one per device.
 
 ```bash
 for S in $(adb devices | awk 'NR>1 && $2=="device"{print $1}'); do
-  python "$LEASE" acquire --device "$S" --mode interactive \
+  python "$DROID" acquire --device "$S" --mode interactive \
     --task "screenshot audit on $S" --eta 180 --wait 60 &
 done
 wait
@@ -88,7 +89,7 @@ Or pick the first free device instead of pinning a serial:
 
 ```bash
 for S in $(adb devices | awk 'NR>1 && $2=="device"{print $1}'); do
-  if python "$LEASE" acquire --device "$S" --mode background --task "install" --eta 120 --wait 0 >/dev/null 2>&1; then
+  if python "$DROID" acquire --device "$S" --mode background --task "install" --eta 120 --wait 0 >/dev/null 2>&1; then
     echo "using $S"; export ANDROID_SERIAL=$S; break
   fi
 done
@@ -122,7 +123,7 @@ corrupted run and a confusing flaky test.
 CI agents usually have no human, so `--wait` should be bounded and the fallback explicit.
 
 ```bash
-python "$LEASE" acquire --device "$ANDROID_SERIAL" --mode interactive \
+python "$DROID" acquire --device "$ANDROID_SERIAL" --mode interactive \
   --task "instrumentation suite" --eta 600 --wait 300 --agent "ci-$CI_JOB_ID"
 RC=$?
 if [ $RC -eq 4 ]; then echo "device busy after 5 min, failing the job"; exit 1; fi
@@ -178,7 +179,7 @@ flight, tracers, UI automation, logcat tails. `maintain` handles it:
 
 ```bash
 # confirm with the user first, then:
-python "$LEASE" maintain --device 21503 --kind reboot --reason "kernel params" --wait 180
+python "$DROID" maintain --device 21503 --kind reboot --reason "kernel params" --wait 180
 ```
 
 What happens, in order:
@@ -196,15 +197,15 @@ Variants:
 
 ```bash
 # drain, but do the action yourself (e.g. flash a partition from the host)
-python "$LEASE" maintain --device 21503 --kind reboot --hold
+python "$DROID" maintain --device 21503 --kind reboot --hold
 # ... your operation ...
-python "$LEASE" maintain --device 21503 --cancel --lease maint-101530-abcd
+python "$DROID" maintain --device 21503 --cancel --lease maint-101530-abcd
 
 # a wedged agent is blocking the drain
-python "$LEASE" maintain --device 21503 --kind reboot --force --reason "收工"
+python "$DROID" maintain --device 21503 --kind reboot --force --reason "收工"
 
 # non-boot device-wide change, executed for you
-python "$LEASE" maintain --device 21503 --kind remount --command "mount -o rw,remount /system"
+python "$DROID" maintain --device 21503 --kind remount --command "mount -o rw,remount /system"
 ```
 
 **Why the door, and not just a high-priority exclusive lease?** An exclusive lease makes
@@ -226,24 +227,24 @@ The rules are in `SKILL.md`; these are the shapes they are meant to prevent.
 
 ```bash
 # one call: acquire, work, release — no chance to leak, no second round trip
-python "$LEASE" run --device 21503 --mode analysis --task "collect dumpsys" --eta 300 -- \
+python "$DROID" run --device 21503 --mode analysis --task "collect dumpsys" --eta 300 -- \
   adb -s 21503 shell dumpsys activity > /tmp/a.txt
 
 # instead of polling list in a loop, let acquire wait for you
-python "$LEASE" acquire --device 21503 --mode interactive --task "verify login" --eta 240 --wait 600
+python "$DROID" acquire --device 21503 --mode interactive --task "verify login" --eta 240 --wait 600
 ```
 
 Anti-patterns:
 
 ```bash
 # BAD: burns two round trips per iteration and can still lose the race
-while true; do python "$LEASE" list | grep FREE && break; sleep 5; done
+while true; do python "$DROID" list | grep FREE && break; sleep 5; done
 
 # BAD: the acquire already told you the lease id and that it succeeded
-LID=$(python "$LEASE" acquire ... ) && python "$LEASE" status --device 21503
+LID=$(python "$DROID" acquire ... ) && python "$DROID" status --device 21503
 
 # BAD: parsing prose when an exit code exists
-python "$LEASE" acquire ... | grep -q ACQUIRED || exit 1
+python "$DROID" acquire ... | grep -q ACQUIRED || exit 1
 ```
 
 Use `--json` when you genuinely need fields; it is a compact projection (no cwd/pid/host/
@@ -271,18 +272,18 @@ one is plugged in:
 
 ```bash
 # BAD: silently changes meaning when a second device appears
-python "$LEASE" acquire --mode background --task build --eta 120
+python "$DROID" acquire --mode background --task build --eta 120
 
 # GOOD: always name it
-python "$LEASE" acquire --device 21503 --mode background --task build --eta 120
+python "$DROID" acquire --device 21503 --mode background --task build --eta 120
 ```
 
 When you genuinely mean "any free one", use a **pool**, not a hand-rolled scan — the pool also
 remembers your last device and queues across members:
 
 ```bash
-python "$LEASE" pool add lab --match 21503 --match d7b5cbfe
-python "$LEASE" acquire --pool lab --mode background --task build --eta 120
+python "$DROID" pool add lab --match 21503 --match d7b5cbfe
+python "$DROID" acquire --pool lab --mode background --task build --eta 120
 ```
 
 ### Long disconnect (unplugged and walked away, or rebooting)
@@ -290,8 +291,8 @@ python "$LEASE" acquire --pool lab --mode background --task build --eta 120
 Wait for it, then resume the **same lease**:
 
 ```bash
-python "$LEASE" wait-online --device 21503 --timeout 600
-python "$LEASE" heartbeat --device 21503 --lease "$LID"     # still mine? usually yes
+python "$DROID" wait-online --device 21503 --timeout 600
+python "$DROID" heartbeat --device 21503 --lease "$LID"     # still mine? usually yes
 ```
 
 `--ready` additionally waits for `sys.boot_completed=1`. Worth using after a reboot before
@@ -301,7 +302,7 @@ installing anything: adb accepts commands while the framework is still starting,
 Exit 7 vs 5 is the distinction that matters:
 
 ```bash
-python "$LEASE" heartbeat --device "$S" --lease "$LID" --online-wait 120
+python "$DROID" heartbeat --device "$S" --lease "$LID" --online-wait 120
 case $? in
   0) echo "still mine, continue" ;;
   5) echo "lease gone - re-acquire before touching anything" ;;
