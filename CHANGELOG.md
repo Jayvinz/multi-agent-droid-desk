@@ -4,6 +4,23 @@ All notable changes to this skill are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **GUI install moved after manual install, and now has a screenshot.** It used to sit before the
+  manual steps, which read as "try this first" — but the marketplace listing and the manual clone
+  land the skill in the same place, so the order implied a preference that does not exist. Manual
+  is the path that works everywhere including CI; GUI is the shortcut for people already in
+  WorkBuddy, so it now follows.
+- The GUI section calls out two things the screenshot makes easy to misread: the **推荐**
+  (Recommended) tab is selected by default and shows `0` results, while the real listing sits under
+  the **SkillHub** tab; and the install control is the `+` on the card's right edge, not the title.
+  Both were observed on the actual marketplace screen, and either one can make a user conclude the
+  skill is missing when it is right there.
+
+---
+
 ## [1.6.0] - 2026-12-05
 
 ### Changed

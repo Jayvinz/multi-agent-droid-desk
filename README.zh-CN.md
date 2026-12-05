@@ -59,12 +59,6 @@ $ desk.py list
 > 目录整个复制到本 Agent 加载用户级 `SKILL.md` 技能的目录（父目录不存在就创建）。
 > 完成后确认安装路径下 SKILL.md 存在，并把路径告诉我。
 
-### GUI 安装（WorkBuddy）
-
-1. 点击左侧栏的「专家·技能·连接器」，切换到「技能」标签。
-2. 搜索 **Multi-Agent Android Desk**。
-3. 点进去安装，然后执行下面的验证。
-
 ### 手动安装
 
 仓库根**不是**技能目录——技能本体在 `skills/multi-agent-droid-desk/` 子目录里，
@@ -90,6 +84,27 @@ cp -r "$HOME/src/multi-agent-droid-desk/skills/multi-agent-droid-desk" \
 它就变成两层，技能不会被发现。
 
 只装技能包本身；`scripts/` 等仓库脚手架留在 clone 里，不进 skills 目录。
+
+### GUI 安装（WorkBuddy）
+
+用 WorkBuddy 的话，市场会把 clone 和链接这两步替你做完，三次点击即可：
+
+<img src="assets/workbuddy-skill-install.png" width="720" alt="在 WorkBuddy 技能页安装：进入专家·技能·连接器，切到技能标签，搜索名称，然后点卡片上的 +">
+
+1. 点击左侧栏的 **专家·技能·连接器**，再点上方的 **技能** 标签。
+2. 在搜索框里输入 **Multi-Agent Android Desk**。
+3. 点卡片右侧的 **`+`** 按钮。
+
+这个界面有两处容易误读：
+
+- **「推荐」标签默认选中，显示 0 条**——已上架的技能在旁边的 **SkillHub** 标签里，那个 `1` 才是它。
+  没看到东西时先切标签，别急着认为技能不存在。
+- `+` 在卡片右侧边缘，卡片标题本身不是按钮。
+
+`2 次下载 / 0 人收藏` 是市场统计，不是健康度指标——刚发布的技能数字一定很低，跟能不能用无关。
+
+装完执行下面的验证。GUI 装出来的文件和手动装放在同一位置（`SKILL.md` 在技能目录下一层），
+所以 `doctor` 两种方式通用。
 
 ### 环境要求
 
