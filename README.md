@@ -57,9 +57,9 @@ Copy the block below and paste it to your agent. It is agent-agnostic — it onl
 clone, copy, and confirm:
 
 > Please install the Multi-Agent Droid Desk skill for me: clone the repository
-> https://github.com/Jayvinz/multi-agent-droid-desk and copy the `multi-agent-droid-desk/` folder
-> into the directory where this agent loads user-level `SKILL.md`-format skills (create parent
-> directories if missing). When done, confirm that SKILL.md exists at the installed path and
+> https://github.com/Jayvinz/multi-agent-droid-desk and copy the `skills/multi-agent-droid-desk/`
+> folder into the directory where this agent loads user-level `SKILL.md`-format skills (create
+> parent directories if missing). When done, confirm that SKILL.md exists at the installed path and
 > report the path back to me.
 
 ### GUI install (WorkBuddy)
@@ -70,13 +70,13 @@ clone, copy, and confirm:
 
 ### Manual install
 
-The repo root is **not** the skill directory — the skill lives in `multi-agent-droid-desk/`,
-because the repo also carries a README, changelog and license. Clone, then link the skill directory
-into your skills folder:
+The repo root is **not** the skill directory — the skill lives in `skills/multi-agent-droid-desk/`,
+because the repo also carries a README, changelog, build script and license. Clone, then link the
+skill directory into your skills folder:
 
 ```bash
 git clone https://github.com/Jayvinz/multi-agent-droid-desk ~/src/multi-agent-droid-desk
-ln -s ~/src/multi-agent-droid-desk/multi-agent-droid-desk \
+ln -s ~/src/multi-agent-droid-desk/skills/multi-agent-droid-desk \
       ~/.workbuddy/skills/multi-agent-droid-desk
 ```
 
@@ -84,13 +84,15 @@ On Windows without symlink privileges, copy the directory instead:
 
 ```bash
 git clone https://github.com/Jayvinz/multi-agent-droid-desk "$HOME/src/multi-agent-droid-desk"
-cp -r "$HOME/src/multi-agent-droid-desk/multi-agent-droid-desk" \
+cp -r "$HOME/src/multi-agent-droid-desk/skills/multi-agent-droid-desk" \
       "$HOME/.workbuddy/skills/multi-agent-droid-desk"
 ```
 
 Installing must leave `SKILL.md` exactly one level deep —
-`~/.workbuddy/skills/multi-agent-droid-desk/SKILL.md`. A nested
-`multi-agent-droid-desk/multi-agent-droid-desk/` will not be discovered.
+`~/.workbuddy/skills/multi-agent-droid-desk/SKILL.md`. Copying the whole repo instead of the skill
+subdirectory leaves it two levels deep, and the skill will not be discovered.
+
+Only the skill package is installed; `scripts/` and the other repo scaffolding stay in the clone.
 
 ### Requirements
 
@@ -270,14 +272,14 @@ parser never sees it. That `rc` also disambiguates "could not acquire" from "the
 which are otherwise both `4`.
 
 More recipes — heartbeat loops, multi-device fan-out, CI, troubleshooting decision tables — are in
-[`references/patterns.md`](multi-agent-droid-desk/references/patterns.md), which the skill loads on
-demand.
+[`references/patterns.md`](skills/multi-agent-droid-desk/references/patterns.md), which the skill
+loads on demand.
 
 ## Development
 
 ```bash
-python -m py_compile multi-agent-droid-desk/scripts/desk.py
-python multi-agent-droid-desk/scripts/desk.py doctor
+python -m py_compile skills/multi-agent-droid-desk/scripts/desk.py
+python skills/multi-agent-droid-desk/scripts/desk.py doctor
 ```
 
 `scripts/build_skillhub.py` is the single build entry point, used identically on your machine and
@@ -338,17 +340,21 @@ multi-agent-droid-desk/
 │   ├── build_skillhub.py            # validate + build the uploadable zip
 │   └── rebuild_skill_cache.py       # regenerate the host skill-list cache
 ├── .github/workflows/build.yml      # CI: validate on PR, build on main, release on tag
-└── multi-agent-droid-desk/          # the skill package — this is what gets published
-    ├── SKILL.md                     # frontmatter + agent-facing instructions
-    ├── _skillhub_meta.json          # marketplace metadata (localized descriptions, examples, tags)
-    ├── assets/icon.png              # 512x512 listing icon
-    ├── references/patterns.md       # heartbeat loops, fan-out, CI, troubleshooting
-    └── scripts/desk.py              # the implementation, stdlib only
+└── skills/
+    └── multi-agent-droid-desk/      # the skill package — this is what gets published
+        ├── SKILL.md                 # frontmatter + agent-facing instructions
+        ├── _skillhub_meta.json      # marketplace metadata (localized descriptions, examples, tags)
+        ├── assets/icon.png          # 512x512 listing icon
+        ├── references/patterns.md   # heartbeat loops, fan-out, CI, troubleshooting
+        └── scripts/desk.py          # the implementation, stdlib only
 ```
 
-The `multi-agent-droid-desk/` folder is the installable unit; everything outside it is repo
-scaffolding. Only that folder goes into the zip, and its name is the first level inside the
-archive.
+A repo carries one skill package under `skills/<name>/`, matching the `skills/` convention used by
+the other skills published from this account. The folder name must equal the `name` in the
+frontmatter, because the host locates a skill by its directory.
+
+`skills/multi-agent-droid-desk/` is the installable unit; everything outside it is repo scaffolding.
+Only that folder goes into the zip, and its name is the first level inside the archive.
 
 ## License
 

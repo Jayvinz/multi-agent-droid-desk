@@ -29,7 +29,7 @@ import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SKILL_DIR = REPO_ROOT / "multi-agent-droid-desk"
+SKILL_DIR = REPO_ROOT / "skills" / "multi-agent-droid-desk"
 SKILL_NAME = "multi-agent-droid-desk"
 DIST = REPO_ROOT / "dist"
 
@@ -81,7 +81,7 @@ def scalar(fm, key):
 def check_skill_md():
     path = SKILL_DIR / "SKILL.md"
     if not path.is_file():
-        fail("multi-agent-droid-desk/SKILL.md is missing")
+        fail("skills/multi-agent-droid-desk/SKILL.md is missing")
 
     text = path.read_text(encoding="utf-8")
     fm, body = read_frontmatter(text)
@@ -157,7 +157,7 @@ def check_skill_md():
 def check_meta(version):
     path = SKILL_DIR / "_skillhub_meta.json"
     if not path.is_file():
-        fail("multi-agent-droid-desk/_skillhub_meta.json is missing")
+        fail("skills/multi-agent-droid-desk/_skillhub_meta.json is missing")
     try:
         meta = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:

@@ -55,7 +55,7 @@ $ desk.py list
 复制下面这段话，粘贴给你的 agent。这段话与具体 agent 无关，只要求它克隆、复制、确认：
 
 > 请帮我安装 Multi-Agent Droid Desk 技能：克隆仓库
-> https://github.com/Jayvinz/multi-agent-droid-desk ，把其中的 `multi-agent-droid-desk/`
+> https://github.com/Jayvinz/multi-agent-droid-desk ，把其中的 `skills/multi-agent-droid-desk/`
 > 目录整个复制到本 Agent 加载用户级 `SKILL.md` 技能的目录（父目录不存在就创建）。
 > 完成后确认安装路径下 SKILL.md 存在，并把路径告诉我。
 
@@ -67,12 +67,13 @@ $ desk.py list
 
 ### 手动安装
 
-仓库根**不是**技能目录——技能本体在 `multi-agent-droid-desk/` 子目录里，
-因为仓库同时还要放 README、变更日志和许可证。先 clone，再把技能目录链接进 skills 目录：
+仓库根**不是**技能目录——技能本体在 `skills/multi-agent-droid-desk/` 子目录里，
+因为仓库同时还要放 README、变更日志、构建脚本和许可证。先 clone，再把技能目录链接进
+skills 目录：
 
 ```bash
 git clone https://github.com/Jayvinz/multi-agent-droid-desk ~/src/multi-agent-droid-desk
-ln -s ~/src/multi-agent-droid-desk/multi-agent-droid-desk \
+ln -s ~/src/multi-agent-droid-desk/skills/multi-agent-droid-desk \
       ~/.workbuddy/skills/multi-agent-droid-desk
 ```
 
@@ -80,13 +81,15 @@ Windows 上没有软链权限时，改为直接复制目录：
 
 ```bash
 git clone https://github.com/Jayvinz/multi-agent-droid-desk "$HOME/src/multi-agent-droid-desk"
-cp -r "$HOME/src/multi-agent-droid-desk/multi-agent-droid-desk" \
+cp -r "$HOME/src/multi-agent-droid-desk/skills/multi-agent-droid-desk" \
       "$HOME/.workbuddy/skills/multi-agent-droid-desk"
 ```
 
 安装后 `SKILL.md` 必须恰好在一层目录下——
-`~/.workbuddy/skills/multi-agent-droid-desk/SKILL.md`。如果嵌套成了
-`multi-agent-droid-desk/multi-agent-droid-desk/`，技能不会被发现。
+`~/.workbuddy/skills/multi-agent-droid-desk/SKILL.md`。如果把整个仓库而不是技能子目录复制进去，
+它就变成两层，技能不会被发现。
+
+只装技能包本身；`scripts/` 等仓库脚手架留在 clone 里，不进 skills 目录。
 
 ### 环境要求
 
@@ -255,13 +258,13 @@ CI 里请把 `LEASE_AGENT` 设成有意义的标识——`ci-$CI_JOB_ID`，或�
 否则两者都表现为退出码 4。
 
 更多配方——心跳循环、多设备分发、CI、排查决策表——见
-[`references/patterns.md`](multi-agent-droid-desk/references/patterns.md)，技能按需加载。
+[`references/patterns.md`](skills/multi-agent-droid-desk/references/patterns.md)，技能按需加载。
 
 ## 开发
 
 ```bash
-python -m py_compile multi-agent-droid-desk/scripts/desk.py
-python multi-agent-droid-desk/scripts/desk.py doctor
+python -m py_compile skills/multi-agent-droid-desk/scripts/desk.py
+python skills/multi-agent-droid-desk/scripts/desk.py doctor
 ```
 
 `scripts/build_skillhub.py` 是唯一的构建入口，本机和 CI 用法完全一致：
@@ -319,15 +322,19 @@ multi-agent-droid-desk/
 │   ├── build_skillhub.py            # 校验 + 打包成可上传的 zip
 │   └── rebuild_skill_cache.py       # 重建宿主端的技能列表缓存
 ├── .github/workflows/build.yml      # CI：PR 校验、main 打包、打 tag 发版
-└── multi-agent-droid-desk/          # 技能本体 —— 发布的就是这个目录
-    ├── SKILL.md                     # frontmatter + 给 agent 读的指令
-    ├── _skillhub_meta.json          # 市场元数据（本地化描述、示例、标签）
-    ├── assets/icon.png              # 512x512 列表图标
-    ├── references/patterns.md       # 心跳循环、多设备分发、CI、排查
-    └── scripts/desk.py              # 实现本体，仅标准库
+└── skills/
+    └── multi-agent-droid-desk/      # 技能本体 —— 发布的就是这个目录
+        ├── SKILL.md                 # frontmatter + 给 agent 读的指令
+        ├── _skillhub_meta.json      # 市场元数据（本地化描述、示例、标签）
+        ├── assets/icon.png          # 512x512 列表图标
+        ├── references/patterns.md   # 心跳循环、多设备分发、CI、排查
+        └── scripts/desk.py          # 实现本体，仅标准库
 ```
 
-`multi-agent-droid-desk/` 是可安装单元，外面的都是仓库脚手架。只有这个目录会进 zip，
+一个仓库在 `skills/<name>/` 下放一个技能包，与本账号发布的另一个技能保持同一套 `skills/`
+惯例。这个目录名必须和 frontmatter 里的 `name` 一致，因为宿主是按目录名定位技能的。
+
+`skills/multi-agent-droid-desk/` 是可安装单元，外面的都是仓库脚手架。只有这个目录会进 zip，
 且它的名字就是压缩包内第一层目录名。
 
 ## 许可证

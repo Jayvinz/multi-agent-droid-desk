@@ -4,6 +4,24 @@ All notable changes to this skill are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Repository layout moved to `skills/multi-agent-droid-desk/`.** The skill package used to sit
+  at the repo root as `multi-agent-droid-desk/`, which put a skill directory next to `scripts/`,
+  `assets/` and the CI workflow with nothing in the tree saying which was the shipped unit. Every
+  other skill published from this account uses `skills/<name>/`, and the convention earns its keep
+  the moment a second skill joins the repo: the install step and the packaging script already
+  know where to look, so adding one is a directory copy rather than a script edit.
+- This is repo scaffolding only. The published zip is byte-identical to 1.5.0
+  (`sha256 04ce1456…`) because no file inside the skill package changed, so no new version and no
+  new tag. The only path a user sees, `~/.workbuddy/skills/multi-agent-droid-desk/`, is unchanged.
+- `build_skillhub.py` now derives `SKILL_DIR` from `REPO_ROOT / "skills" / SKILL_NAME` instead of a
+  hardcoded folder name, and its "file is missing" messages name the real path.
+
+---
+
 ## [1.5.0] - 2026-12-05
 
 ### Changed
