@@ -288,7 +288,7 @@ in CI:
 ```bash
 python scripts/build_skillhub.py --check-only    # validate only
 python scripts/build_skillhub.py                 # validate + write dist/multi-agent-droid-desk.zip
-python scripts/build_skillhub.py --tag v1.5.0    # also enforce tag == version
+python scripts/build_skillhub.py --tag v1.5.1    # also enforce tag == version
 ```
 
 It refuses to build when the package would be rejected or would behave badly on upload:
@@ -312,8 +312,8 @@ Builds are reproducible: the same commit produces a byte-identical zip.
 ### Cutting a release
 
 ```bash
-git tag v1.5.0
-git push origin v1.5.0
+git tag v1.5.1
+git push origin v1.5.1
 ```
 
 CI validates, builds, asserts reproducibility, smoke-tests `desk.py` from inside the zip, and

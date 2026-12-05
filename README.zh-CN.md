@@ -272,7 +272,7 @@ python skills/multi-agent-droid-desk/scripts/desk.py doctor
 ```bash
 python scripts/build_skillhub.py --check-only    # 只校验
 python scripts/build_skillhub.py                 # 校验 + 生成 dist/multi-agent-droid-desk.zip
-python scripts/build_skillhub.py --tag v1.5.0    # 同时强制 tag 与版本号一致
+python scripts/build_skillhub.py --tag v1.5.1    # 同时强制 tag 与版本号一致
 ```
 
 会被拒绝构建的情况，都是「上架会被打回」或「装上去会出问题」的：
@@ -295,8 +295,8 @@ python scripts/build_skillhub.py --tag v1.5.0    # 同时强制 tag 与版本号
 ### 发版
 
 ```bash
-git tag v1.5.0
-git push origin v1.5.0
+git tag v1.5.1
+git push origin v1.5.1
 ```
 
 CI 会校验、构建、断言可复现、从 zip 内冒烟测试 `desk.py`，然后把
