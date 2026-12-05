@@ -4,6 +4,38 @@ All notable changes to this skill are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-05
+
+Device pools: hand out any of several devices instead of naming one.
+
+### Added
+
+- `pool add|list|remove|prune` to define "any of these devices will do" groups per project,
+  matched by serial, prefix, model or substring. A `--match` that hits more than one device is
+  rejected rather than expanded, since handing out a device the caller never included is what
+  produces wrong test results.
+- `acquire --pool NAME` picks a free member and queues across the whole pool when all are taken,
+  waking within seconds of any member being released.
+- Per-agent affinity: a pool remembers the device an agent used last and returns to it when it is
+  free, so follow-up tasks reuse a prepared environment. `--sticky` waits for that device instead
+  of moving to a free one; `--sticky-default` makes it the pool's rule.
+- Stale affinity entries are pruned by `pool prune [--days N]`, so throwaway sessions do not grow
+  the index forever.
+
+### Changed
+
+- Agent identity is now stable across commands. It was `user-pid`, and the pid changes on every
+  invocation, so "the same agent" was not representable and affinity could not work. It now uses
+  an explicit `LEASE_AGENT`, else the host session id, else user plus working directory. Short
+  form is `sess-<first 8 hex>`, keeping `list` readable.
+
+### Fixed
+
+- Project keys in the pool index were the raw abspath, so `C:\a\b` and `c:/a/b` were distinct
+  projects and `pool list` reported "no pools" right after `pool add` had succeeded. Keys are now
+  normalised to forward slashes and case-folded on Windows, with automatic migration of existing
+  entries.
+
 ## [1.1.0] - 2026-12-05
 
 Renamed from `android-device-lease` to `multi-droid-desk`. The old name described one mechanism

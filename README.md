@@ -125,6 +125,29 @@ Exclusive blocks everything. Concurrent holders run in parallel but yield to exc
 That is what stops an install from corrupting a UI walkthrough without serialising every
 background job behind every other one.
 
+## Device pools
+
+Naming a device is right when the device matters. When it doesn't — "run the UI suite on some
+phone" — a pool takes whichever is free and queues only when every member is busy.
+
+```bash
+python scripts/desk.py pool add lab --match 21503 --match d7b5cbfe   # once per project
+python scripts/desk.py acquire --pool lab --mode interactive --task "checkout flow"
+python scripts/desk.py pool list                                      # members and occupancy
+```
+
+Selection order:
+
+1. **This agent's last device, if free** — the pool remembers affinity per agent, so a follow-up
+   task lands where the environment is already prepared
+2. **Any free member**, least recently used first — availability beats affinity
+3. **All taken** — queue across the whole pool, take whichever frees up first
+
+`--sticky` waits for the agent's own device instead of moving (set `--sticky-default` on the
+pool to make that the rule). Pools are scoped to the working directory and stored on the host,
+so they are single-host by design: two machines keep two indexes. Per-device exclusion is
+unchanged — the device-side `mkdir` lock still guarantees no device has two exclusive holders.
+
 ## Exit codes
 
 | Code | Meaning | What to do |

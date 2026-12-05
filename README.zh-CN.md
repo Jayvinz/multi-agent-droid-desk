@@ -119,6 +119,27 @@ python "$LEASE" run -d 21503 --mode analysis --task "trace cold start" --eta 600
 独占会挡住所有人。并发持有者可以并行，但要让路给独占任务。
 这就是为什么一次 install 不会污染别人的 UI 走查，同时也不必把每个后台任务都串成一条队。
 
+## 设备池
+
+设备本身的差异很重要时，点名是对的。不重要时——比如「随便找台手机跑一遍 UI 测试」——池负责
+挑一台空闲的，只有全都被占了才排队。
+
+```bash
+python scripts/desk.py pool add lab --match 21503 --match d7b5cbfe   # 每个项目定义一次
+python scripts/desk.py acquire --pool lab --mode interactive --task "走一遍结账"
+python scripts/desk.py pool list                                      # 成员与占用情况
+```
+
+选择顺序：
+
+1. **本 agent 上次用的那台，若空闲** —— 池按 agent 记亲和，后续任务回到环境已就绪的设备
+2. **任一空闲成员**，最久未用的优先 —— 能用优先于亲和
+3. **全被占** —— 在整个池范围内排队，谁先空出来谁被接手
+
+`--sticky` 会改为等待自己那台而不迁移（在池上设 `--sticky-default` 可把它变成默认规则）。
+池按工作目录分组、存在 host 上，因此是单主机设计，两台机器就是两套索引。
+设备级互斥不受影响 —— 设备端 `mkdir` 锁依然保证同一台设备不会有两个独占持有者。
+
 ## 退出码
 
 | 码 | 含义 | 该怎么做 |

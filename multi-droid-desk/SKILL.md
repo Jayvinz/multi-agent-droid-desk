@@ -1,7 +1,7 @@
 ---
 name: multi-droid-desk
-description: Coordinate multiple agents that share Android devices over adb, using a lease registry kept on the device itself. This skill should be used before any operation that touches a device another agent, branch, worktree, or reverse-engineering session might also need, including adb install/push/pull, logcat or dumpsys loops, screencap, tap/swipe/UI automation, appium, uiautomator, monkey, frida/objection tracing, force-stop, settings and permission changes, plus reboot, shutdown, remount, and wipe. It takes leases, heartbeats while holding, queues politely, reclaims leases from dead agents, and gates device-destroying maintenance. Trigger on 设备被占用, 排队用设备, 独占设备, 谁在用这台设备, 指定设备, 重启设备, device lease, which device is free. Skip for host-only work such as gradle, git, or editing source.
-version: 1.1.0
+description: Coordinate multiple agents that share Android devices over adb, using a lease registry kept on the device itself, and assign devices from a pool when any of several will do - take a free one, keep the same device for the same agent across tasks, and queue only when every member is taken. Use before any operation another agent, branch or worktree might also need, including adb install/push/pull, logcat or dumpsys loops, screencap, UI automation, appium, uiautomator, frida tracing, force-stop, settings and permission changes, plus reboot, shutdown, remount, and wipe. It takes leases, heartbeats while holding, queues politely, reclaims leases from dead agents, and gates destructive maintenance. Trigger on 设备被占用, 排队用设备, 独占设备, 谁在用这台设备, 哪台设备空着, 分配一台设备, 指定设备, 重启设备, device lease, device pool, which device is free. Skip for host-only work such as gradle, git, or editing source.
+version: 1.2.0
 license: MIT
 agent_created: true
 ---
@@ -52,6 +52,42 @@ python "$LEASE" acquire --device 21503 --mode interactive --task "tap through ch
 
 Exit codes: `0` held, `4` busy/timeout, `5` your lease was taken, `6` maintenance,
 `7` device offline. Output: `OK <lease> <mode> excl|conc eta=<n>` — save the lease id.
+
+## Many devices, any of them will do
+
+Naming a device every time is right when the device matters — but for "run the UI suite on
+some phone", the pool is the whole point: take whichever is free, and only queue when every
+one is taken.
+
+```bash
+python "$LEASE" pool add lab --match 21503 --match d7b5cbfe   # once per project
+python "$LEASE" pool add emu --match emulator                 # or by model
+
+python "$LEASE" acquire --pool lab --mode interactive --task "checkout flow" --eta 300
+python "$LEASE" pool list                                     # members, occupancy, your last
+```
+
+Behaviour, in order:
+
+1. **Your own device, if free.** The pool remembers which member each agent used last, so a
+   second task lands on the same device instead of re-provisioning a different one.
+2. **Any free member**, least recently used first. Availability beats affinity: being moved
+   costs time, being blocked costs more.
+3. **All taken → queue across the pool.** Not a per-device queue: a waiter takes whichever
+   member frees up first, and wakes within a few seconds.
+
+`--sticky` inverts step 2 — wait for your own device rather than be moved. Use it when the
+device holds state you need (an installed test build, a logged-in account). A pool can set
+`--sticky-default` to make that the rule.
+
+Pools are per project (keyed by working directory) and stored on the host, not on a device,
+because "which of these devices" is a question no single device can answer. That makes them
+single-host: two machines keep two indexes. Device-level exclusion is unaffected — the
+per-device `mkdir` lock still stops two agents ever holding the same device.
+
+Pool members must match exactly one device each. A sloppy `--match` that hits two is rejected
+rather than silently expanded, because handing out a device the caller never meant to include
+is the failure mode that produces wrong test results.
 
 ## Devices come and go
 

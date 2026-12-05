@@ -1,7 +1,7 @@
 {
   "name": "Multi-Droid Desk",
   "name_zh": "多机工位",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description_zh": "开发期多 agent 共用 Android 设备的秩序层：设备端登记簿、排他占用、心跳、排队、崩溃回收、重启闸门",
   "description_en": "Ordering layer for multiple agents sharing Android devices during development: on-device registry, exclusive occupancy, heartbeats, queueing, crash reclaim, maintenance gating",
   "examples_zh": [

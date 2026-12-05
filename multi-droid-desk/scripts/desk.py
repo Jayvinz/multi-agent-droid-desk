@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import json
 import os
 import random
@@ -143,8 +144,17 @@ def fmt_dur(sec):
     return "%dh%dm" % (sec // 3600, (sec % 3600) // 60)
 
 
-def agent_name():
-    """Short, stable agent id. Long ids are pure token noise in every listing."""
+def agent_full_id():
+    """Stable per-agent identity, used for pool affinity.
+
+    Priority:
+      1. LEASE_AGENT / AGENT_NAME / ... - explicit, authoritative
+      2. a host session id (CODEBUDDY_SESSION_ID, CLAUDE_SESSION_ID, ...) -
+         stable across every command one agent runs, and unique per session.
+         This is what makes "the same agent" real: cwd alone is a *position*,
+         not an identity, so two agents in one repo would collide.
+      3. cwd + user - last resort outside a host that exposes a session id
+    """
     explicit = (
         os.environ.get("LEASE_AGENT")
         or os.environ.get("AGENT_NAME")
@@ -153,8 +163,27 @@ def agent_name():
     )
     if explicit:
         return explicit
+    for var in ("CODEBUDDY_SESSION_ID", "CLAUDE_SESSION_ID", "WORKBUDDY_SESSION_ID"):
+        sid = (os.environ.get(var) or "").strip()
+        if sid:
+            return sid
     user = os.environ.get("USERNAME") or os.environ.get("USER") or "agent"
-    return "%s-%d" % (user.lower()[:10], os.getpid())
+    cwd = os.path.abspath(os.getcwd()).replace("\\", "/")
+    return "cwd:%s:%s" % (user.lower()[:10], cwd)
+
+
+def agent_name():
+    """Short, stable agent id. Long ids are pure token noise in every listing."""
+    full = agent_full_id()
+    if full.startswith("cwd:"):
+        # already human-scale: user + directory name
+        parts = full.split(":")
+        tail = os.path.basename(parts[-1].rstrip("/\\")) or "root"
+        return "%s-%s" % (parts[1], tail)[:28]
+    # a raw UUID would swamp every `list` row, so show a stable short slice
+    if len(full) >= 8 and "-" in full and full.count("-") >= 4:
+        return "sess-" + full.split("-")[0]
+    return full[:28]
 
 
 def host_name():
@@ -609,6 +638,263 @@ def break_stale_gate(serial, dev_sec):
     if ts.isdigit() and dev_sec - int(ts) > GATE_WAIT + 30:
         warn("clearing a stale gate left by a dead agent (%ss old)" % (dev_sec - int(ts)))
         dev_rmdir(serial, gate)
+
+
+# --------------------------------------------------------------- pools
+#
+# A pool is "any of these devices will do". It lives on the host, not on a
+# device, because it describes a *choice between* devices and no single device
+# can be authoritative about that. Single-host by design: two hosts would keep
+# two indexes and could pick differently, though the per-device mkdir lock still
+# prevents two agents from ever holding the same device at once.
+#
+# Pools are scoped per project (by cwd) so a UI-test pool defined in one repo
+# cannot be silently borrowed by another repo.
+
+POOLS_FILE = os.path.join(LOCAL_STATE, "pools.json")
+POOLS_LOCK = POOLS_FILE + ".lock"
+
+
+class PoolBusy(Exception):
+    pass
+
+
+@contextlib.contextmanager
+def pools_locked(timeout=10.0):
+    """Cross-process mutual exclusion for the index file.
+
+    O_CREAT|O_EXCL is atomic on both POSIX and Windows, which is the same
+    primitive the on-device registry uses for leases.
+    """
+    os.makedirs(os.path.dirname(POOLS_FILE), exist_ok=True)
+    deadline = time.time() + timeout
+    fd = None
+    while True:
+        try:
+            fd = os.open(POOLS_LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            # a crash can strand the lock; only reclaim a genuinely stale one
+            try:
+                age = time.time() - os.path.getmtime(POOLS_LOCK)
+            except OSError:
+                age = 0
+            if age > 30:
+                try:
+                    os.unlink(POOLS_LOCK)
+                except OSError:
+                    pass
+                continue
+            if time.time() >= deadline:
+                raise PoolBusy("pool index is locked (%s); retry shortly" % POOLS_LOCK)
+            time.sleep(0.05)
+    try:
+        yield
+    finally:
+        try:
+            os.close(fd)
+        finally:
+            try:
+                os.unlink(POOLS_LOCK)
+            except OSError:
+                pass
+
+
+def project_key():
+    """Scope pools to the project the agent is working in.
+
+    Normalised to forward slashes and case-folded on Windows: the same directory
+    reaches this function as `C:\\a\\b`, `C:/a/b` or `c:/A/B` depending on how the
+    caller was started, and a pool defined under one spelling must be found under
+    the others. Without this, `pool list` reported "no pools" right after
+    `pool add` succeeded.
+    """
+    key = os.path.abspath(os.getcwd()).replace("\\", "/")
+    if os.name == "nt":
+        key = key.lower()
+    return key.rstrip("/") or "/"
+
+
+def read_pools():
+    try:
+        raw = open(POOLS_FILE, encoding="utf-8").read()
+    except FileNotFoundError:
+        return {}
+    except OSError:
+        return {}
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        warn("%s is not valid JSON; treating the pool index as empty" % POOLS_FILE)
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def migrate_pool_keys(data):
+    """Fold legacy backslash/case variants of a project key onto the new form.
+
+    Pre-1.2 indexes were keyed by the raw abspath, so the same project could
+    appear as `C:\\\\a\\\\b` and `c:/a/b`. Merging is safe here because the
+    variant strings all denote the same directory.
+    """
+    out, changed = {}, False
+    for key, val in data.items():
+        if key.startswith("_"):
+            out[key] = val
+            continue
+        norm = key.replace("\\", "/")
+        if os.name == "nt":
+            norm = norm.lower()
+        norm = norm.rstrip("/") or "/"
+        if norm != key:
+            changed = True
+        if norm in out and isinstance(out[norm], dict) and isinstance(val, dict):
+            merged = dict(val)
+            merged.update(out[norm])          # the new-form entry wins
+            out[norm] = merged
+        else:
+            out[norm] = val
+    return out, changed
+
+
+def write_pools(data):
+    """Atomic: a reader never sees a half-written index."""
+    os.makedirs(os.path.dirname(POOLS_FILE), exist_ok=True)
+    tmp = POOLS_FILE + ".tmp.%d" % os.getpid()
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2, sort_keys=True)
+        f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, POOLS_FILE)
+
+
+def pools_for_project(data=None):
+    data = read_pools() if data is None else data
+    data, changed = migrate_pool_keys(data)
+    if changed:
+        try:
+            write_pools(data)
+        except OSError:
+            pass
+    entry = data.get(project_key(), {})
+    return entry if isinstance(entry, dict) else {}
+
+
+def pool_define(name, matches, sticky_default=False):
+    with pools_locked():
+        data = read_pools()
+        proj = data.setdefault(project_key(), {})
+        proj[name] = {
+            "match": list(matches),
+            "sticky_default": bool(sticky_default),
+            "updated": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        }
+        write_pools(data)
+    return proj[name]
+
+
+def pool_remove(name):
+    with pools_locked():
+        data = read_pools()
+        proj = data.get(project_key(), {})
+        if name not in proj:
+            return False
+        del proj[name]
+        write_pools(data)
+    return True
+
+
+def pool_get(name):
+    pool = pools_for_project().get(name)
+    if not pool:
+        raise Problem("no pool named %r in this project.\n"
+                      "Define one first:  desk.py pool add %s --match <serial-or-model>\n"
+                      "Existing pools:    %s"
+                      % (name, name, ", ".join(sorted(pools_for_project())) or "(none)"))
+    return pool
+
+
+def pool_devices(pool):
+    """Online devices a pool covers, in declaration order.
+
+    Each entry in `match` follows resolve_device's rules (exact serial, serial
+    prefix, model, substring), but a match must be unambiguous within the pool:
+    silently expanding a sloppy pattern would hand out a device the caller never
+    meant to include.
+    """
+    devs = online_devices()
+    out, problems = [], []
+    for hint in pool.get("match", []):
+        hits = [d for d in devs if device_matches(d, hint)]
+        if not hits:
+            problems.append("no online device matches %r" % hint)
+            continue
+        if len(hits) > 1:
+            problems.append("%r matches %d devices (%s); make it specific"
+                            % (hint, len(hits), ", ".join(h["serial"] for h in hits)))
+            continue
+        if hits[0] not in out:
+            out.append(hits[0])
+    return out, problems
+
+
+def device_matches(d, hint):
+    """Same precedence as resolve_device, applied to one candidate."""
+    h = str(hint).strip()
+    if not h:
+        return False
+    if d["serial"] == h or d["serial"].replace("_", ":") == h.replace("_", ":"):
+        return True
+    if d["serial"].startswith(h):
+        return True
+    for field in ("model", "product", "device"):
+        if (d.get(field) or "").lower() == h.lower():
+            return True
+    low = h.lower()
+    return low in d["serial"].lower() or low in (d["model"] or "").lower()
+
+
+def pool_affinity(agent, pool_name):
+    """Last device this agent used from this pool, if still defined."""
+    proj = pools_for_project()
+    aff = proj.get("_affinity", {})
+    rec = aff.get(agent, {}).get(pool_name)
+    return rec if isinstance(rec, dict) else None
+
+
+def pool_remember(agent, pool_name, serial):
+    with pools_locked():
+        data = read_pools()
+        proj = data.setdefault(project_key(), {})
+        aff = proj.setdefault("_affinity", {})
+        aff.setdefault(agent, {})[pool_name] = {
+            "serial": serial,
+            "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        }
+        write_pools(data)
+
+
+def pool_last_used(pool_name, serial):
+    """Timestamp string for sorting; empty when never used through this pool."""
+    proj = pools_for_project()
+    for agent, pools in (proj.get("_affinity", {}) or {}).items():
+        rec = (pools or {}).get(pool_name) or {}
+        if rec.get("serial") == serial:
+            return rec.get("at") or ""
+    return ""
+
+
+def device_held(serial):
+    """True when an unexpired exclusive lease is live on this device."""
+    ensure_registry(serial)
+    dev_sec = dev_now(serial)
+    for rec, kind in all_holders(serial):
+        if expired(rec, dev_sec):
+            continue
+        if kind == "owner" or (rec.get("class") == "exclusive"):
+            return True
+    return False
 
 
 # --------------------------------------------------------------- queue
@@ -1100,7 +1386,124 @@ def _announce_acquired(me, serial, extra=""):
              fmt_dur(me.eta), extra))
 
 
+def acquire_from_pool(args):
+    """Take any device from a named pool, the first free one, else queue.
+
+    Availability wins by default: an agent that already used a pool device gets
+    it back when it is free (no re-provisioning), but is moved to any other free
+    member rather than waiting. `--sticky` inverts that and waits for its own
+    device instead, which matters when the device holds state the agent needs.
+
+    The queue is a host-side poll loop across the pool's members, not a
+    per-device queue: a waiter does not care *which* device frees up.
+    """
+    name = args.pool
+    agent = args.agent or agent_name()
+    pool = pool_get(name)
+    devs, problems = pool_devices(pool)
+    if problems:
+        die("pool %r is not usable:\n  %s" % (name, "\n  ".join(problems)))
+    if not devs:
+        die("pool %r resolves to no online device" % name)
+
+    limit = args.wait if args.wait is not None else DEFAULT_WAIT
+    sticky = bool(getattr(args, "sticky", False)) or bool(pool.get("sticky_default"))
+    t0 = time.time()
+    attempt = 0
+    announced = False
+    tried = []          # remember order so a timed-out call explains itself
+
+    while True:
+        # Re-resolve every round: devices come and go while queued.
+        live, _ = pool_devices(pool)
+
+        # Sticky means "my device or nothing": restricting the candidate list is
+        # what makes it real, because the loop below claims from whatever is
+        # free. Without this, sticky read as True and still took another device.
+        candidates = live
+        if sticky:
+            aff = pool_affinity(agent, name)
+            if aff:
+                candidates = [d for d in live if d["serial"] == aff.get("serial")]
+                if not candidates:
+                    # the remembered device is no longer in the pool (renamed or
+                    # removed): fall back rather than wait forever on a ghost
+                    warn("sticky device %s is no longer in pool %s; ignoring stickiness"
+                         % (aff.get("serial"), name))
+                    candidates = live
+                    sticky = False
+
+        for d in candidates:
+            s = d["serial"]
+            me = Lease(s, args.mode, args.task, args.eta, args.priority,
+                       agent, args.ttl, args.note)
+            try:
+                ensure_registry(s)
+                dev_sec = dev_now(s)
+                ok, reason = try_claim(s, me, dev_sec, verbose=False)
+            except (Problem, SystemExit):
+                continue          # vanished between probe and claim
+            if ok:
+                pool_remember(agent, name, s)
+                if args.json:
+                    print(json.dumps({"ok": True, "lease": me.lease_id, "serial": s,
+                                      "pool": name, "mode": me.mode,
+                                      "excl": me.cls == "exclusive", "eta": me.eta,
+                                      "waited": int(time.time() - t0)},
+                                     ensure_ascii=False))
+                else:
+                    _announce_acquired(me, s,
+                                       "  from pool %s%s" % (
+                                           name,
+                                           ("  waited %s" % fmt_dur(time.time() - t0))
+                                           if attempt else ""))
+                return 0
+            tried.append((s, reason))
+
+        # --- nothing claimable this round
+        if args.wait is not None and args.wait <= 0:
+            busy = "; ".join("%s: %s" % (s, r) for s, r in tried) or "all members busy"
+            if args.json:
+                print(json.dumps({"ok": False, "reason": busy, "pool": name},
+                                 ensure_ascii=False))
+            else:
+                print("BUSY pool %s - %s" % (name, busy))
+            return EXIT_BUSY
+
+        if not announced:
+            announced = True
+            if not args.json:
+                detail = ("its own device is busy and --sticky was given"
+                          if sticky else "every member is taken")
+                print("QUEUED pool %s (%s, %d device%s)"
+                      % (name, detail, len(live), "" if len(live) == 1 else "s"),
+                      file=sys.stderr)
+
+        delay = min(3 * (1.4 ** min(attempt, 5)), 20) + random.uniform(0, 1.0)
+        remaining = limit - (time.time() - t0)
+        if remaining <= 0:
+            busy = "; ".join("%s: %s" % (s, r) for s, r in tried[-4:]) or "all members busy"
+            if args.json:
+                print(json.dumps({"ok": False, "reason": "wait timeout", "pool": name},
+                                 ensure_ascii=False))
+            else:
+                print("TIMEOUT after %s - pool %s still busy (%s)"
+                      % (fmt_dur(limit), name, busy), file=sys.stderr)
+                print("  nothing was taken. Re-run with a larger --wait, or --wait 0.",
+                      file=sys.stderr)
+            return EXIT_BUSY
+        try:
+            time.sleep(min(delay, remaining))
+        except KeyboardInterrupt:
+            print("\ncancelled while queued, nothing held", file=sys.stderr)
+            return 130
+        attempt += 1
+        tried = []
+
+
 def cmd_acquire(args):
+    if getattr(args, "pool", None):
+        return acquire_from_pool(args)
     d = pick_device(args)
     s = d["serial"]
     me = Lease(s, args.mode, args.task, args.eta, args.priority, args.agent, args.ttl, args.note)
@@ -1845,6 +2248,105 @@ def cmd_watch(args):
         return 0
 
 
+def cmd_pool_add(args):
+    # Fail before writing: a pool that matches nothing, or matches ambiguously,
+    # is a typo the user should hear about now rather than at first acquire.
+    candidate = {"match": list(args.match)}
+    devs, problems = pool_devices(candidate)
+    if problems:
+        die("cannot define pool %r:\n  %s" % (args.name, "\n  ".join(problems)))
+    rec = pool_define(args.name, args.match, args.sticky_default)
+    print("POOL %s  %d device%s  (%s)"
+          % (args.name, len(devs), "" if len(devs) == 1 else "s",
+             ", ".join(d["serial"] for d in devs)))
+    if rec.get("sticky_default"):
+        print("  sticky by default: agents wait for their own device")
+    return 0
+
+
+def cmd_pool_list(args):
+    pools = pools_for_project()
+    names = sorted(k for k in pools if not k.startswith("_"))
+    if not names:
+        print("no pools in this project (%s)" % project_key())
+        print("  define one:  desk.py pool add emulator --match 21503")
+        return 0
+    agent = agent_name()
+    for name in names:
+        pool = pools[name]
+        devs, problems = pool_devices(pool)
+        print("%s%s" % (name, "  [sticky]" if pool.get("sticky_default") else ""))
+        aff = pool_affinity(agent, name)
+        aff_serial = (aff or {}).get("serial")
+        for d in devs:
+            try:
+                held = device_held(d["serial"])
+            except Exception:
+                held = None
+            state = "BUSY" if held else ("FREE" if held is False else "????")
+            mark = "  <- your last" if d["serial"] == aff_serial else ""
+            print("  %-24s %-5s %s%s" % (d["serial"], state, d["model"] or "?", mark))
+        for p in problems:
+            print("  ! " + p)
+        if not devs and not problems:
+            print("  (no matching device online)")
+    return 0
+
+
+def cmd_pool_remove(args):
+    if pool_remove(args.name):
+        print("removed pool %s" % args.name)
+        return 0
+    print("no pool named %r in this project" % args.name, file=sys.stderr)
+    return 1
+
+
+def cmd_pool_prune(args):
+    """Drop affinity entries that can no longer be used.
+
+    One-shot agents (a CI run, a throwaway session) leave a row behind for every
+    pool they touched. Left alone the index grows without bound, and worse, a
+    recycled agent id could inherit a stale affinity. Only entries whose serial
+    has left the pool, or that are older than --days, are removed.
+    """
+    removed = 0
+    with pools_locked():
+        data = read_pools()
+        proj = data.get(project_key(), {})
+        aff = proj.get("_affinity")
+        if isinstance(aff, dict):
+            cutoff = ""
+            if args.days is not None:
+                # --days 0 means "everything": cutoff at now would only match
+                # entries stamped in the future, which never happens.
+                if args.days <= 0:
+                    cutoff = "9999-12-31T23:59:59"
+                else:
+                    cutoff = time.strftime(
+                        "%Y-%m-%dT%H:%M:%S",
+                        time.localtime(time.time() - args.days * 86400))
+            pool_members = {}
+            for pname, pool in proj.items():
+                if pname.startswith("_"):
+                    continue
+                devs, _ = pool_devices(pool)
+                pool_members[pname] = {d["serial"] for d in devs} | set(pool.get("match", []))
+            for agent in list(aff):
+                for pname in list(aff.get(agent) or {}):
+                    rec = aff[agent][pname] or {}
+                    stale = rec.get("serial") not in pool_members.get(pname, set()) \
+                        if pname in pool_members else True
+                    expired = bool(cutoff) and (rec.get("at") or "") < cutoff
+                    if stale or expired:
+                        del aff[agent][pname]
+                        removed += 1
+                if not aff.get(agent):
+                    aff.pop(agent, None)
+            write_pools(data)
+    print("pruned %d affinity entr%s" % (removed, "y" if removed == 1 else "ies"))
+    return 0
+
+
 def cmd_log(args):
     d = pick_device(args)
     raw = dev_read(d["serial"], paths(d["serial"])["events"])
@@ -1929,8 +2431,14 @@ def build_parser():
     s.add_argument("--wait", type=int, metavar="SEC",
                    help="max seconds to wait in queue (default %d; 0 = fail fast)" % DEFAULT_WAIT)
     s.add_argument("--ttl", type=int, default=DEFAULT_TTL, help="heartbeat expiry in seconds")
-    s.add_argument("--agent", help="agent id (default: env or user@host:pid)")
+    s.add_argument("--agent", help="agent id (default: host session, else user-dir)")
     s.add_argument("--note", help="free-form context for other agents")
+    s.add_argument("--pool", metavar="NAME",
+                   help="take any free device from this pool instead of naming one; "
+                        "queues across the whole pool when every member is taken")
+    s.add_argument("--sticky", action="store_true",
+                   help="with --pool: wait for the device this agent used last instead of "
+                        "moving to another free member (default is availability first)")
     s.set_defaults(func=cmd_acquire)
 
     s = dev(sub.add_parser("heartbeat", help="prove you are alive; refreshes the hard deadline"))
@@ -2039,6 +2547,29 @@ def build_parser():
     online(s)
     s.add_argument("--tail", type=int, default=0, help="only the last N events")
     s.set_defaults(func=cmd_log)
+
+    s = sub.add_parser("pool", help="define and inspect device pools (any-of groups)")
+    psub = s.add_subparsers(dest="pool_cmd", required=True)
+
+    a = psub.add_parser("add", help="define or replace a pool in this project")
+    a.add_argument("name")
+    a.add_argument("--match", action="append", required=True, metavar="HINT",
+                   help="serial, serial prefix, model or substring; repeat for several devices")
+    a.add_argument("--sticky-default", action="store_true",
+                   help="agents always wait for their own device unless --sticky is off")
+    a.set_defaults(func=cmd_pool_add)
+
+    a = psub.add_parser("list", help="pools in this project, members and occupancy")
+    a.set_defaults(func=cmd_pool_list)
+
+    a = psub.add_parser("remove", help="drop a pool definition")
+    a.add_argument("name")
+    a.set_defaults(func=cmd_pool_remove)
+
+    a = psub.add_parser("prune", help="drop stale affinity entries from the index")
+    a.add_argument("--days", type=int, metavar="N",
+                   help="also drop entries not used in N days")
+    a.set_defaults(func=cmd_pool_prune)
 
     return p
 
