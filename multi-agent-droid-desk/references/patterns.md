@@ -1,6 +1,10 @@
 # Patterns
 
-Concrete recipes for the situations that come up when several agents share devices.
+Recipes and reasoning for the situations that come up when several agents share devices.
+
+`SKILL.md` carries the rules and the tables; this file carries the scripts, the multi-step
+sequences, and the explanations of *why* the tool behaves the way it does. Where the two
+overlap, `SKILL.md` wins — read it first.
 
 ---
 
@@ -13,7 +17,7 @@ while your main work proceeds.
 # Point this at wherever the skill is installed; MULTI_AGENT_DROID_DESK wins if set.
 LEASE="${MULTI_AGENT_DROID_DESK:-$HOME/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py}"
 LID=$(python "$LEASE" acquire --device 21503 --mode analysis --task "trace cold start" \
-        --eta 900 --json | python -c 'import json,sys;print(json.load(sys.stdin)["lease_id"])')
+        --eta 900 --json | python -c 'import json,sys;print(json.load(sys.stdin)["lease"])')
 
 # heartbeat every 45s until the work is done
 ( while sleep 45; do
@@ -21,9 +25,8 @@ LID=$(python "$LEASE" acquire --device 21503 --mode analysis --task "trace cold 
   done ) &
 HB=$!
 
-# ... your actual work ...
-python "$LEASE" run --device 21503 --mode analysis --task x --eta 900 -- \
-  adb -s 21503 logcat -d -t 200 > /tmp/logcat.txt
+# ... your actual work, WITHOUT calling desk.py again on this device ...
+adb -s 21503 logcat -d -t 200 > /tmp/logcat.txt
 
 kill $HB 2>/dev/null
 python "$LEASE" release --device 21503 --lease "$LID" --outcome ok
@@ -31,11 +34,39 @@ python "$LEASE" release --device 21503 --lease "$LID" --outcome ok
 
 If the heartbeat exits non-zero, the lease is gone (`LOST`) — stop touching the device.
 
-**Prefer `run` when you can.** It brackets the command and releases even if your work throws:
+**Do not nest `run` inside a lease you already hold.** `run` acquires its own lease, and two
+exclusive leases on one device conflict even when they belong to the same agent — the inner call
+queues behind your own outer lease and times out:
+
+```
+QUEUED exclusive conflict: <you> holds analysis (outer)
+TIMEOUT - nothing was taken
+```
+
+Two leases from one agent are only allowed within the *concurrent* class (`background`,
+`shared`). So pick one style per task: either **`run` on its own** (recommended — acquire,
+work and release in one call, and it releases even when your work throws),
 
 ```bash
 python "$LEASE" run --device 21503 --mode analysis --task "trace cold start" --eta 900 -- \
   bash -c 'adb -s 21503 shell am force-stop com.example && adb -s 21503 logcat -c && adb -s 21503 shell am start -n com.example/.Main'
+```
+
+or **acquire + background heartbeat + release** as above when the work is a long multi-step
+session you want to keep alive. Never both on the same device.
+
+**One caveat on `run`'s exit code.** It returns the *inner command's* exit code, so the numbers
+collide with the tool's own: "could not acquire" and "the command exited 4" both surface as 4.
+That is fine for a human reading the output (a failed acquire prints `TIMEOUT`/`BUSY` and takes
+nothing), but a script that *branches on 4* must use `--json`, where the two cases are
+unambiguous: a failed acquire prints nothing and exits before the JSON exists, while a completed
+run always emits one object carrying `{"rc": <inner code>}`.
+
+```bash
+OUT=$(python "$LEASE" run --device 21503 --mode analysis --task "suite" --json -- my-suite)
+RC=$?
+if [ -z "$OUT" ]; then echo "never got the device (rc=$RC)"; exit 1; fi
+echo "suite returned $(echo "$OUT" | python -c 'import json,sys;print(json.load(sys.stdin)["rc"])')"
 ```
 
 ---
@@ -95,6 +126,7 @@ python "$LEASE" acquire --device "$ANDROID_SERIAL" --mode interactive \
   --task "instrumentation suite" --eta 600 --wait 300 --agent "ci-$CI_JOB_ID"
 RC=$?
 if [ $RC -eq 4 ]; then echo "device busy after 5 min, failing the job"; exit 1; fi
+if [ $RC -ne 0 ]; then echo "acquire failed with $RC"; exit $RC; fi
 ```
 
 Set `--agent` to something identifying (job id, branch name) so humans reading `list` know who
@@ -117,40 +149,29 @@ one to preempt.
 
 ## 6. Inspecting state without the tool
 
-When the tool is unavailable, the registry is readable by hand:
+When `desk.py` itself is unavailable, the registry is plain files under one directory per device:
 
 ```bash
-adb shell cat /data/local/tmp/.multi-agent-droid-desk/dev/127.0.0.1_21503/owner
-adb shell ls  /data/local/tmp/.multi-agent-droid-desk/dev/127.0.0.1_21503/readers
-adb shell cat /data/local/tmp/.multi-agent-droid-desk/dev/127.0.0.1_21503/events.jsonl
+D=/data/local/tmp/.multi-agent-droid-desk/dev/127.0.0.1_21503
+adb -s 127.0.0.1:21503 shell "cat $D/owner"        # JSON record of an exclusive holder
+adb -s 127.0.0.1:21503 shell "ls -1 $D/readers"    # one JSON record per concurrent holder
+adb -s 127.0.0.1:21503 shell "cat $D/events.jsonl" # append-only history
 ```
+
+`owner` only exists while someone holds the device, so an absent file is the normal "FREE"
+state — not a broken registry. `maintenance` and `preempt` appear in the same directory when a
+barrier is up or a takeover has been requested.
+
+Quote the whole remote command. An unquoted Android absolute path gets rewritten by Git Bash on
+Windows into a local `C:/…` path and the `ls` fails with a confusing "No such file".
 
 Read-only inspection is safe. Never `rm` a holder file: you would bypass the gate and two
-agents could end up believing they own the device.
+agents could end up believing they own the device. Use `release` / `steal` / `gc` instead —
+they go through the gate and write the corresponding event.
 
 ---
 
-## 7. Troubleshooting decision tree
-
-```
-Command fails on the device?
-├─ "device busy" / "device offline" from adb itself
-│    → different problem: physical/transport, not arbitration. Check `adb devices`.
-├─ desk.py reports BUSY
-│    ├─ `status` shows a live heartbeat, sensible task   → wait, or do host-side work
-│    ├─ `status` shows heartbeat age > ttl                → STALE; next acquire reclaims it
-│    └─ `status` shows heartbeat fresh but task is stuck   → `steal --force`, tell the user
-├─ desk.py reports "gate busy"
-│    → contention burst. It retries internally; if it persists, `status`, then `gc`.
-├─ heartbeat reports LOST
-│    → you were reclaimed or stolen. Stop touching the device. Re-acquire if still needed.
-└─ "cannot create the registry"
-     → run `doctor`. /data/local/tmp is not writable on some hardened builds.
-```
-
----
-
-## 8. Reboot and other session-destroying operations
+## 7. Reboot and other session-destroying operations
 
 A reboot is not "exclusive plus". It invalidates every session on the device — installs in
 flight, tracers, UI automation, logcat tails. `maintain` handles it:
@@ -199,10 +220,9 @@ clearly has no one on it, this is what handles it — no manual cleanup.
 
 ---
 
-## 9. Keeping the token cost down
+## 8. Keeping the token cost down
 
-Every call an agent makes is a round trip that lands in the context window. This skill is used
-often, so its per-call output is deliberately terse.
+The rules are in `SKILL.md`; these are the shapes they are meant to prevent.
 
 ```bash
 # one call: acquire, work, release — no chance to leak, no second round trip
@@ -227,44 +247,43 @@ python "$LEASE" acquire ... | grep -q ACQUIRED || exit 1
 ```
 
 Use `--json` when you genuinely need fields; it is a compact projection (no cwd/pid/host/
-timestamps) precisely so that machine consumption stays cheap.
+timestamps) precisely so that machine consumption stays cheap. `run --json` is the one to reach
+for inside a script: stdout carries exactly one object **after** the work finishes
+(`{ok, lease, device, held_sec, outcome, rc}`), and the wrapped command's own stdout is moved to
+stderr so it cannot corrupt that object. Redirect `2>/dev/null` if you do not want it.
 
 ---
 
-## 10. Devices appearing and disappearing
+## 9. Devices appearing and disappearing
 
-Phones get unplugged, emulators get started mid-session, USB hubs drop. The rule: **the
-registry lives on the device**, so while a device is away nothing about its leases changes.
-That single fact makes most of this trivial — and makes most "reconnect helpers" harmful.
+Phones get unplugged, emulators get started mid-session, USB hubs drop. The `SKILL.md` table
+says what to do; the reason all of it is cheap is one architectural fact: **the registry lives
+on the device**, so while a device is away nothing about its leases changes. Everything below
+was already free.
 
-### A new device shows up
+**Why a brief disconnect needs no action.** Your heartbeat merely goes stale for a moment. If the
+gap is shorter than the TTL (150s), the lease is untouched and you continue. This is why the tool
+does not watch for disconnects: a watcher would kill good leases on every hiccup.
 
-Nothing to do. Leases are per-device; a freshly attached device has no registry and starts
-FREE. The only real risk is a command that relied on "there is exactly one device":
+**Why "whichever device is free" needs a name, not a loop.** Omitting `--device` works only while
+exactly one device is attached, so a command that worked all morning breaks the moment a second
+one is plugged in:
 
 ```bash
-# BAD: worked all morning with one device, breaks the moment a second is plugged in
+# BAD: silently changes meaning when a second device appears
 python "$LEASE" acquire --mode background --task build --eta 120
 
 # GOOD: always name it
 python "$LEASE" acquire --device 21503 --mode background --task build --eta 120
 ```
 
-If you want "whichever device is free", pick explicitly instead of relying on ambiguity:
+When you genuinely mean "any free one", use a **pool**, not a hand-rolled scan — the pool also
+remembers your last device and queues across members:
 
 ```bash
-for S in $(adb devices | awk 'NR>1 && $2=="device"{print $1}'); do
-  if python "$LEASE" acquire --device "$S" --mode background --task x --eta 120 --wait 0 >/dev/null 2>&1; then
-    echo "using $S"; export ANDROID_SERIAL=$S; break
-  fi
-done
+python "$LEASE" pool add lab --match 21503 --match d7b5cbfe
+python "$LEASE" acquire --pool lab --mode background --task build --eta 120
 ```
-
-### Brief disconnect (jitter, sleep/wake, adb server restart)
-
-**Do nothing.** Your lease is still valid; its heartbeat merely goes stale for a moment. If
-the gap is shorter than the TTL (150s), the lease is untouched and you continue. This is why
-the tool does not watch for disconnects: a watcher would kill good leases on every hiccup.
 
 ### Long disconnect (unplugged and walked away, or rebooting)
 
@@ -306,22 +325,32 @@ stays blocked by your own ghost until the TTL expires.
 
 ---
 
-## 11. Something broke
+## 10. Something broke
 
-```
-Is adb itself healthy?
-├─ `adb devices` shows nothing / offline     → exit 7. Not a lease problem. `wait-online`.
-├─ exit 4 with a reason                     → someone is working. Wait or do host work.
-├─ exit 4 with "maintenance in progress"    → someone is rebooting. Wait, or ask.
-├─ exit 5                                   → your lease was reclaimed/stolen. Stop.
-├─ exit 6                                   → the maintenance action failed and the door
-│                                             stayed closed on purpose. `maintain --cancel`.
-├─ exit 7                                   → device unreachable. Your lease probably survives:
-│                                             wait, then retry the same lease id.
-├─ `doctor` reports `mkdir not atomic`      → do not trust arbitration on this device.
-└─ `doctor` reports registry not writable   → /data/local/tmp is locked down. Fall back to
-                                              ANDROID_SERIAL discipline and tell the user.
-```
+Start from the exit code; it is the whole diagnosis in one integer.
+
+| exit | means | do |
+|---|---|---|
+| `0` | you hold it (or the command completed) | proceed |
+| `4` | busy, timed out, or maintenance in progress | check `status` once: live heartbeat → wait or do host work; heartbeat age > ttl → `STALE`, the next `acquire` reclaims it on its own; heartbeat fresh but the task is stuck → `steal --force` and tell the user. Exit 4 carrying a `--reason` means someone is rebooting: wait, do not steal |
+| `5` | your lease is gone (reclaimed or stolen) | stop touching the device. A lapsed lease cannot be revived; re-acquire |
+| `6` | the maintenance action failed and the door stayed closed **on purpose** | `maintain --cancel`, then retry |
+| `7` | device unreachable — this is **not** "your lease is gone" | `wait-online`, then retry the same lease id |
+| `1` | usage error, or the device could not be prepared | read the message; `doctor` |
+
+Two failure families that look like arbitration bugs but are not:
+
+- **adb itself says "device busy" / "device offline"** — transport, not arbitration. Check
+  `adb devices`; no lease will fix it.
+- **`gate busy`** — a contention burst on the registry lock. It retries internally; if it
+  persists, `status`, then `gc`.
+
+`doctor` answers the last class: `cannot create the registry` or `registry not writable` means
+`/data/local/tmp` is locked down on this build — stop trusting arbitration there and fall back
+to `ANDROID_SERIAL` discipline. `mkdir not atomic` means the filesystem breaks the one guarantee
+the whole design rests on; do not use this skill on that device.
+
+---
 
 ## What this does not cover
 

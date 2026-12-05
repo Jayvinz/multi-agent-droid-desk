@@ -37,7 +37,8 @@ and reports a confident wrong answer. Cheap insurance beats a wrong conclusion.
 Only skip this for work that never touches a device: gradle, git, editing source.
 
 **Token discipline.** Every command prints one short line. Do not re-run `status` "to be sure",
-do not loop `list`, and trust exit codes instead of parsing text.
+do not loop `list`, and trust exit codes instead of parsing text. The exception is `run`, which
+also echoes the wrapped command's own output.
 
 ```bash
 LEASE="${MULTI_AGENT_DROID_DESK:-$HOME/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py}"
@@ -228,12 +229,16 @@ Never edit files under the registry by hand; use `release` / `steal` / `gc` / `m
 
 This skill is used many times per session, so its cost compounds. Rules:
 
-- **One command, one line.** Successful calls print a single short line (`OK ...`). Do not
-  follow up with `status` to confirm — the exit code already told you.
+- **One command, one line.** Successful calls print a single short line (`OK ...`) — except
+  `run`, which wraps your own command and so prints the acquire line, the release line, and one
+  stderr line naming what it is about to run. Do not follow up with `status` to confirm — the
+  exit code already told you.
 - **Never poll `list`.** `acquire --wait N` polls internally and returns when it holds the
   device. A `list` loop burns tokens and can race.
 - **Prefer exit codes** (`0`/`4`/`5`/`6`) over parsing text; prefer `--json` over prose.
 - **Use `run`** so acquire+release is one call instead of two, and leaks are impossible.
+  With `--json`, stdout is exactly one summary object after the work finishes (the wrapped
+  command's output moves to stderr), so a parser stays safe.
 - **Check once, then act.** `list` at the start of a task; `status` only when something looks
   wrong. Not between every step.
 - Heartbeats are cheap (one line) and only needed for tasks over ~4 minutes.
@@ -253,6 +258,6 @@ This skill is used many times per session, so its cost compounds. Rules:
 
 ## Files
 
-- `scripts/desk.py` — the whole implementation: stdlib only, Python 3.8+, 16 subcommands
+- `scripts/desk.py` — the whole implementation: stdlib only, Python 3.8+, 17 subcommands
 - `references/patterns.md` — heartbeat loops, multi-device fan-out, CI, troubleshooting
 - `assets/icon.png` — skill icon for marketplace listing

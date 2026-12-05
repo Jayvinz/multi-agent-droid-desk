@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import base64
 import contextlib
+import io
 import json
 import os
 import random
@@ -1808,7 +1809,16 @@ def cmd_cancel(args):
 
 
 def cmd_run(args):
-    """acquire -> run an arbitrary host command -> always release."""
+    """acquire -> run an arbitrary host command -> always release.
+
+    A wrapper cannot promise its inner command stays quiet, so `run` never prints
+    "one short line" - it prints at most three: the acquire line, the release
+    line, and (stderr only) one line saying what is about to run. With --json,
+    stdout carries exactly one object - the summary, emitted after the work
+    finishes - and the wrapped command's own stdout is redirected to stderr so a
+    parser never sees it. That keeps `run --json` usable inside scripts without
+    silently discarding the output you were collecting.
+    """
     d = pick_device(args)
     s = d["serial"]
     cmd = list(args.command or [])
@@ -1816,10 +1826,16 @@ def cmd_run(args):
         cmd = cmd[1:]
     if not cmd:
         die("nothing to run: desk.py run ... -- <command>")
+
+    def _inner(quiet):
+        """Nest the inner acquire/release so their chatter cannot pollute ours."""
+        return contextlib.redirect_stdout(io.StringIO()) if quiet else contextlib.nullcontext()
+
     ns = argparse.Namespace(device=s, mode=args.mode, task=args.task, eta=args.eta,
                             priority=args.priority, agent=args.agent, ttl=args.ttl,
                             note=args.note, wait=args.wait, json=False)
-    rc = cmd_acquire(ns)
+    with _inner(args.json):
+        rc = cmd_acquire(ns)
     if rc != 0:
         return rc
     rec, kind = None, None
@@ -1828,6 +1844,7 @@ def cmd_run(args):
             rec, kind = r, k
             break
     lease_id = (rec or {}).get("lease_id")
+    started = int((rec or {}).get("started_at") or time.time())
     env = dict(os.environ)
     env["ANDROID_SERIAL"] = s
     env["LEASE_ID"] = str(lease_id or "")
@@ -1835,15 +1852,27 @@ def cmd_run(args):
     code = 1
     try:
         print("--- lease %s holds %s; running: %s" % (lease_id, s, " ".join(cmd)), file=sys.stderr)
-        code = subprocess.run(cmd, env=env).returncode
+        # In json mode fd 1 is reserved for the single summary object, so the
+        # wrapped command's stdout is moved to fd 2 rather than interleaved with
+        # it. Losing it would be worse; mixing it in would make --json unparsable.
+        code = subprocess.run(
+            cmd, env=env, stdout=(sys.stderr if args.json else None)).returncode
     finally:
         try:
-            cmd_release(argparse.Namespace(device=s, lease=lease_id, agent=args.agent,
-                                           outcome="ok" if code == 0 else "fail",
-                                           note="auto-release from run", force=True,
-                                           any=lease_id is None, json=False))
+            with _inner(args.json):
+                cmd_release(argparse.Namespace(device=s, lease=lease_id, agent=args.agent,
+                                               outcome="ok" if code == 0 else "fail",
+                                               note="auto-release from run", force=True,
+                                               any=lease_id is None, json=False))
         except SystemExit:
             pass
+        if args.json:
+            # One line, after the fact: a machine caller gets the ids and, in the
+            # same object, the rc it would otherwise have to infer from $?.
+            print(json.dumps({"ok": code == 0, "lease": lease_id, "device": s,
+                              "held_sec": int(time.time()) - started,
+                              "outcome": "ok" if code == 0 else "fail", "rc": code},
+                             ensure_ascii=False))
     return code
 
 
@@ -1860,6 +1889,9 @@ def cmd_maintain(args):
 
     p = paths(s)
     if args.cancel:
+        # --kind is not required for --cancel: the barrier already records what
+        # the operation was, so demanding it would just be a flag that has no
+        # effect. The id in --lease is what identifies the barrier.
         m = read_maintenance(s)
         if not m:
             print("no maintenance in progress on %s" % s)
@@ -1872,6 +1904,11 @@ def cmd_maintain(args):
                                               "was": m.get("agent"), "kind": m.get("kind")})
         print("cancelled maintenance on %s; the device accepts work again" % s)
         return 0
+
+    if not args.kind:
+        # Not a business exit code: this is a usage error, same as argparse
+        # would raise for any other missing required flag.
+        die("--kind is required (one of: %s)" % ", ".join(sorted(MAINTENANCE_KINDS)))
 
     kind = args.kind
     if kind not in MAINTENANCE_KINDS:
@@ -2490,6 +2527,12 @@ def build_parser():
 
     s = dev(sub.add_parser("run", help="acquire, run a host command, release automatically"))
     online(s)
+    # run wraps someone else's command, so it cannot promise one tidy line. In
+    # json mode stdout is reserved for a single summary object printed after the
+    # work finishes; the wrapped command's stdout moves to stderr.
+    for a in s._actions:
+        if a.dest == "json":
+            a.help = "stdout is one summary object after the work finishes (inner output goes to stderr)"
     s.add_argument("--mode", default="background", choices=sorted(MODES))
     s.add_argument("--task", required=True)
     s.add_argument("--eta", type=int, default=300)
@@ -2500,7 +2543,6 @@ def build_parser():
     s.add_argument("--note")
     s.add_argument("command", nargs=argparse.REMAINDER)
     s.set_defaults(func=cmd_run)
-
     s = dev(sub.add_parser("gc", help="drop abandoned waiters and old logs"))
     online(s)
     s.set_defaults(func=cmd_gc)
@@ -2508,10 +2550,10 @@ def build_parser():
     s = dev(sub.add_parser(
         "maintain",
         help="reboot/shutdown/etc: close the door, drain every holder, then act"))
-    s.add_argument("--kind", required=True,
-                   choices=sorted(MAINTENANCE_KINDS),
+    s.add_argument("--kind", choices=sorted(MAINTENANCE_KINDS),
                    help="what you are about to do: " +
-                        "; ".join("%s=%s" % (k, v) for k, v in sorted(MAINTENANCE_KINDS.items())))
+                        "; ".join("%s=%s" % (k, v) for k, v in sorted(MAINTENANCE_KINDS.items())) +
+                        " (required unless --cancel)")
     s.add_argument("--reason", help="why (shown to every agent that gets refused)")
     s.add_argument("--wait", type=int, default=180, metavar="SEC",
                    help="how long to wait for holders to finish (default 180)")
