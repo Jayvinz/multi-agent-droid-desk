@@ -4,6 +4,25 @@ All notable changes to this skill are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-05
+
+### Changed
+
+- **One name, no Chinese alias.** The project and the skill are called
+  `Multi-Agent Droid Desk` everywhere — frontmatter, marketplace metadata, READMEs. The Chinese
+  name 多 Agent 安卓工位 is gone. It was a translation, and applied to a product whose domain
+  words (multi-agent, droid, desk) all read better in the original; a second name also meant
+  two titles to keep in sync in every listing and card. `display_name` now carries the English
+  name and `display_name_en` is retired, so `build_skillhub.py` stopped requiring it. Chinese
+  documentation is unaffected: `README.zh-CN.md` and `description_zh` stay, they just no longer
+  rename the product.
+- Both READMEs rewritten around the reader's problem instead of the naming history. The
+  `Why this name` section ran 48 lines — longer than the install instructions — and argued a
+  decision the code had already settled. That reasoning lives in this changelog now, where
+  design history belongs.
+
+---
+
 ## [1.4.0] - 2026-12-05
 
 Runnable docs, a complete listing, and `run --json` that a script can parse.

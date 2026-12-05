@@ -129,15 +129,14 @@ def check_skill_md():
         problems.append("SKILL.md body is only %d words; too thin to be useful"
                         % len(body.split()))
 
-    # Display names decide what the marketplace shows. Missing them is not fatal
-    # (the platform falls back to `name`), but a Chinese listing with a Latin
-    # slug in the card is a bad first impression, so treat them as required.
+    # The card title is one name, not one per language: the project is named
+    # "Multi-Agent Droid Desk" everywhere, so display_name carries it and there
+    # is no separate localized alias. Missing it is not fatal (the platform
+    # falls back to `name`), but a Latin slug in the card is a bad first
+    # impression, so treat it as required.
     display = scalar(fm, "display_name")
-    display_en = scalar(fm, "display_name_en")
     if not display:
         problems.append("frontmatter: missing 'display_name' (the card title users see)")
-    if not display_en:
-        problems.append("frontmatter: missing 'display_name_en'")
     for label, value in (("description_zh", scalar(fm, "description_zh")),
                          ("description_en", scalar(fm, "description_en"))):
         if not value:
@@ -148,7 +147,7 @@ def check_skill_md():
         problems.append("frontmatter: missing 'author'")
 
     return {"name": name, "version": version, "description": desc, "body": body,
-            "display_name": display or "", "display_name_en": display_en or ""}, problems
+            "display_name": display or ""}, problems
 
 
 # --------------------------------------------------------------------------- #

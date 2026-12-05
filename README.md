@@ -7,115 +7,72 @@ desk per device, an occupancy per turn.
 
 [中文](README.zh-CN.md) | **English**
 
-One machine, two agents, one phone: while agent A taps through a checkout flow, agent B runs
-`adb install` behind its back, and the screenshot that comes back is of the wrong screen. Or a
-tracer dies holding the device and nobody can use it again without unplugging it.
+## The problem
 
-The name is the scope: **multi-agent** — several agents contending, **droid** — Android
-devices, **desk** — the shared seat each one occupies. A *lease* is the receipt that says you
-are sitting there right now. In Chinese: **多 Agent 安卓工位**.
+Two agents, one phone. While agent A taps through a checkout flow, agent B runs `adb install`
+behind its back, and A's screenshot comes back of the wrong screen. Or a tracer dies holding the
+device and nothing can use it again until someone unplugs it.
 
-## Why this name
+`adb` has no notion of ownership. Every agent sees the same device list and assumes it is alone.
 
-The load-bearing word is **agent**. This exists because *more than one* agent competes for the
-same devices — not because one agent needs a helper for its own phone. Reading the name, the
-intent should be clear before the first line of description: several agents, Android devices,
-one shared seat each.
+## What it does
 
-Word order matters, and it is deliberate: subject first (`multi-agent`), then the vertical
-(`droid`), then the metaphor (`desk`). Someone scanning a list of skills sees *who this is for*
-before *what hardware it touches*.
+This skill puts a **lease registry on the device itself** — `/data/local/tmp/.multi-agent-droid-desk`
+— so every agent on every host that can `adb` into it sees the same truth. No daemon, no database,
+no host-side lock files to drift apart.
 
-That intent also explains what the name is *not*:
-
-| Not called | Why not |
+| Guarantee | How |
 |---|---|
-| `android-device-lease` (the 1.0 name) | Names one mechanism. The skill also owns queueing, crash reclaim, device pools and maintenance gating — leasing is how it works, not what it is for. |
-| `android-device-manager` | `Device Manager` is Android Studio's own tool (AVDs, physical devices, cloud devices). Guaranteed confusion. |
-| `droid-desk` | Already a 4.9k-star Android-as-Linux-desktop project, plus an 8-star "local Android development companion" that overlaps with this one. |
-| `multi-droid-desk` (the intermediate name) | Reads as multi-*device*, which is the wrong axis. Plenty of tools already manage many devices; almost none arbitrate between many agents. |
-| `multi-droid-agent-desk` (rejected as well) | Same length as the final name but buries the axis that matters in the middle. If the word order is going to be read, lead with `multi-agent`. |
+| **Mutual exclusion** | `mkdir` on the device is an atomic create-if-not-exists; exactly one caller wins |
+| **No preemption while you hold it** | a live lease is never revoked by peers; only an explicit `steal --force` or `maintain --force` interrupts, and both are recorded as events |
+| **Crash self-healing** | heartbeat + TTL (150s default); a dead agent's lease is reclaimed automatically |
+| **Fair queueing** | waiters register a priority and poll with backoff; exclusive beats concurrent, FIFO within a priority |
+| **Survives unplug and reboot** | the registry is on disk on the device; barriers self-clear via `boot_id` |
+| **Session-destroying ops are gated** | `maintain` closes the door *first*, then drains, then reboots — never the reverse |
+| **Cheap to call** | one command, one short line, exit codes instead of text parsing |
 
-**The tradeoff, stated plainly.** `multi-agent` is the most crowded prefix in the ecosystem
-(~207k repos on GitHub versus ~31k for `droid`), so leading with it costs discoverability in a
-raw repository search. That was the argument against this name, and it lost: distinctiveness
-here comes from the full three-word string and from what the skill does, not from the first
-token. Nobody searching for "multi-agent" finds this; somebody with the problem — several
-agents, one set of Android devices — reads the name and knows.
-
-The on-device registry path and the `MULTI_AGENT_DROID_DESK` environment variable still say
-`multi-agent-droid-desk`. That is deliberate, not a leftover: they are invisible to users, and
-renaming them would strand leases written by an earlier version for no benefit.
-
-**Take the lease even when you are alone.** "One agent, one device" is not an exemption — it is
-the common case, and it is exactly where you drift back to between parallel bursts. You cannot
-know from where you sit whether a second agent is about to start on this device, and a lease you
-skipped is a lease that cannot block anyone. One short line per command is cheap; a run that
-succeeds against someone else's half-finished install and reports a confident wrong answer is
-not. Skip this only for work that never touches a device: gradle, git, editing source.
-
-This skill puts a **lease registry on the device itself**
-(`/data/local/tmp/.multi-agent-droid-desk`), so every agent on every host that can `adb` in sees
-the same truth. No daemon, no database, no host-side lock files to drift out of sync.
-
-**Two storage locations, one for each kind of truth.** The registry that decides *who holds what
-right now* lives on the device, so hosts cannot disagree about it. The host-side index — pool
-definitions and per-agent affinity — is ordinary per-user application state, in the platform's
-own location: `%LOCALAPPDATA%\multi-agent-droid-desk` on Windows,
-`$XDG_STATE_HOME/multi-agent-droid-desk` (default `~/.local/state/...`) elsewhere. It is
-deliberately **not** inside any one agent's config tree, because the index is meant to be shared
-by several agents that may come from different vendors. `MULTI_AGENT_DROID_DESK_STATE` overrides
-it when several hosts should point at one index; `desk.py env` prints both paths and where the
-state path came from.
-
-```
-$ python scripts/desk.py list
-127.0.0.1:21503          INTERACTIVE garen-5180           hb:2s      eta 5m         tap through checkout
+```console
+$ desk.py list
+127.0.0.1:21503          INTERACTIVE garen-5180          hb:2s   eta 5m      tap through checkout
 emulator-5554            FREE      available
 
-$ python scripts/desk.py list
+$ desk.py list
 127.0.0.1:21503          SHARED    2 concurrent
     garen-21264 | background | install debug apk
     garen-25804 | shared     | read build props
 ```
 
-## What it guarantees
-
-| Property | How |
-|---|---|
-| Mutual exclusion | `mkdir` on the device is an atomic create-if-not-exists; exactly one caller wins |
-| Crash self-healing | heartbeat + TTL (150s default); a dead agent's lease is reclaimed automatically |
-| Fair queueing | waiters register a priority and poll with backoff; exclusive beats concurrent, FIFO within a priority |
-| Session-destroying ops are gated | `maintain` closes the door *first*, then drains, then reboots — never the reverse |
-| Survives unplug and reboot | registry is on disk on the device; barriers self-clear via `boot_id` |
-| Cheap to call | one command, one short line, exit codes instead of text parsing |
+**Take a lease even when you are alone.** "One agent, one device" is not an exemption — it is the
+common case, and exactly where you drift back to between parallel bursts. You cannot know from
+where you sit whether a second agent is about to start on this device, and a lease you skipped is a
+lease that cannot block anyone. One short line per command is cheap; a run that succeeds against
+someone else's half-finished install and reports a confident wrong answer is not. Skip this only
+for work that never touches a device: gradle, git, editing source.
 
 ## Install
 
 ### One-click install for AI agents
 
-Copy the block below and paste it to your agent. It is agent-agnostic — it only asks the agent
-to clone, copy, and confirm:
+Copy the block below and paste it to your agent. It is agent-agnostic — it only asks the agent to
+clone, copy, and confirm:
 
-> Please install the multi-agent-droid-desk skill for me: clone the repository
-> https://github.com/Jayvinz/multi-agent-droid-desk and copy the `multi-agent-droid-desk/`
-> folder into the directory where this agent loads user-level `SKILL.md`-format skills
-> (create parent directories if missing). When done, confirm that SKILL.md exists at the
-> installed path and report the path back to me.
+> Please install the Multi-Agent Droid Desk skill for me: clone the repository
+> https://github.com/Jayvinz/multi-agent-droid-desk and copy the `multi-agent-droid-desk/` folder
+> into the directory where this agent loads user-level `SKILL.md`-format skills (create parent
+> directories if missing). When done, confirm that SKILL.md exists at the installed path and
+> report the path back to me.
 
 ### GUI install (WorkBuddy)
 
-In WorkBuddy you can install it from the UI instead of copying files:
-
 1. Click **Experts · Skills · Connectors** in the left sidebar, then open the **Skills** tab.
-2. Search for **多 Agent 安卓工位** (or **Multi-Agent Droid Desk**).
-3. Install the entry, then verify with the check at the end of this section.
+2. Search for **Multi-Agent Droid Desk**.
+3. Install the entry, then run the verification below.
 
 ### Manual install
 
-The repo root is **not** the skill directory — the skill itself lives in `multi-agent-droid-desk/`,
-because the repo also carries a README, changelog and license. Clone, then link the skill
-directory into your skills folder:
+The repo root is **not** the skill directory — the skill lives in `multi-agent-droid-desk/`,
+because the repo also carries a README, changelog and license. Clone, then link the skill directory
+into your skills folder:
 
 ```bash
 git clone https://github.com/Jayvinz/multi-agent-droid-desk ~/src/multi-agent-droid-desk
@@ -133,25 +90,23 @@ cp -r "$HOME/src/multi-agent-droid-desk/multi-agent-droid-desk" \
 
 Installing must leave `SKILL.md` exactly one level deep —
 `~/.workbuddy/skills/multi-agent-droid-desk/SKILL.md`. A nested
-`multi-agent-droid-desk/multi-agent-droid-desk/` will not be picked up.
+`multi-agent-droid-desk/multi-agent-droid-desk/` will not be discovered.
 
-If a device still has a registry from an earlier spelling of the name, remove it by hand —
-`adb -s <serial> shell rm -rf /data/local/tmp/.multi-agent-droid-desk`. The skill does not
-look for or migrate legacy paths; there is no installed base to protect.
+### Requirements
 
-Requires `adb` on `PATH` (or `ANDROID_HOME`/`ANDROID_SDK_ROOT` set) and Python 3.8+.
-No third-party packages.
+`adb` on `PATH` (or `ANDROID_HOME` / `ANDROID_SDK_ROOT` set) and Python 3.8+. No third-party
+packages — the implementation is stdlib only.
 
-Verify the host and every attached device can host the registry (no device argument — it
-checks them all):
+### Verify the install
+
+Check that the host and every attached device can host the registry. `doctor` takes no device
+argument; it checks them all:
 
 ```bash
 python ~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py doctor
 ```
 
-### Verify the install
-
-Ask your agent something like:
+Then ask your agent:
 
 > Who is holding device 21503 right now, and what is queued behind it?
 
@@ -162,23 +117,25 @@ deep in the skills directory.
 ## Quick start
 
 ```bash
-DROID=~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py   # the script; occupancy ids are the --lease values
+DROID=~/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py   # script path; occupancy ids are the --lease values
 
-python "$DROID" list                                            # who holds what
+python "$DROID" list                                             # who holds what
 python "$DROID" acquire -d 21503 --mode interactive \
-    --task "tap through checkout" --eta 300                     # take it
-python "$DROID" heartbeat -d 21503 --lease L-abc123             # keep it alive
-python "$DROID" release   -d 21503 --lease L-abc123 --outcome ok
+    --task "tap through checkout" --eta 300                      # take it
+python "$DROID" heartbeat -d 21503 --lease 163457-r4tqf          # keep it alive
+python "$DROID" release   -d 21503 --lease 163457-r4tqf --outcome ok
 ```
 
-Or bracket a command so the lease can never leak:
+Or bracket a command so the occupancy can never leak:
 
 ```bash
 python "$DROID" run -d 21503 --mode analysis --task "trace cold start" --eta 600 -- \
     adb -s 21503 logcat -d -t 200 > logcat.txt
 ```
 
-## Modes
+## Usage
+
+### Modes
 
 | Mode | Class | Default priority | Use for |
 |---|---|---|---|
@@ -188,19 +145,23 @@ python "$DROID" run -d 21503 --mode analysis --task "trace cold start" --eta 600
 | `background` | concurrent | 30 | install, push, pull, clear data, settings |
 | `shared` | concurrent | 20 | read one property or screenshot |
 
-Exclusive blocks everything. Concurrent holders run in parallel but yield to exclusive work.
-That is what stops an install from corrupting a UI walkthrough without serialising every
-background job behind every other one.
+Exclusive blocks everything. Concurrent holders run in parallel but yield to exclusive work. That
+is what stops an install from corrupting a UI walkthrough without serialising every background job
+behind every other one.
 
-## Device pools
+`--eta` is your honest estimate, not a deadline: it drives queue estimates and shows as `OVERDUE`
+when you overrun, so peers can decide to interrupt you. What actually revokes a lease is a dead
+heartbeat (TTL), not an overrun estimate. Long task? `heartbeat --extend 180` instead of dying.
+
+### Device pools
 
 Naming a device is right when the device matters. When it doesn't — "run the UI suite on some
 phone" — a pool takes whichever is free and queues only when every member is busy.
 
 ```bash
-python scripts/desk.py pool add lab --match 21503 --match d7b5cbfe   # once per project
-python scripts/desk.py acquire --pool lab --mode interactive --task "checkout flow"
-python scripts/desk.py pool list                                      # members and occupancy
+python "$DROID" pool add lab --match 21503 --match d7b5cbfe   # once per project
+python "$DROID" acquire --pool lab --mode interactive --task "checkout flow"
+python "$DROID" pool list                                     # members and occupancy
 ```
 
 Selection order:
@@ -210,24 +171,28 @@ Selection order:
 2. **Any free member**, least recently used first — availability beats affinity
 3. **All taken** — queue across the whole pool, take whichever frees up first
 
-`--sticky` waits for the agent's own device instead of moving (set `--sticky-default` on the
-pool to make that the rule). Pools are scoped to the working directory and stored on the host,
-so they are single-host by design: two machines keep two indexes. Per-device exclusion is
-unchanged — the device-side `mkdir` lock still guarantees no device has two exclusive holders.
+`--sticky` waits for the agent's own device instead of moving (set `--sticky-default` on the pool
+to make that the rule). A `--match` that hits more than one device is rejected rather than silently
+expanded: handing out a device the caller never included is what produces wrong test results.
 
-## Exit codes
+Pools are scoped to the working directory and stored on the host, so they are single-host by
+design — two machines keep two indexes. Per-device exclusion is unaffected; the device-side `mkdir`
+lock still guarantees no device has two exclusive holders.
+
+### Exit codes
 
 | Code | Meaning | What to do |
 |---|---|---|
 | `0` | held | proceed |
 | `4` | busy / timeout | do host-side work, retry with a larger `--wait` |
-| `5` | your lease is gone | stop touching the device, re-acquire |
+| `5` | your occupancy is gone | stop touching the device, re-acquire |
 | `6` | maintenance in progress | wait, or ask who is rebooting |
-| `7` | device offline | `wait-online`, then retry the **same** lease |
+| `7` | device offline | `wait-online`, then retry the **same** id |
 
-Exit 7 is not exit 5. `7` means unreachable — your lease is probably still yours.
+**Exit 7 is not exit 5.** `7` means unreachable — your occupancy is probably still yours. Treating
+it as `5` abandons a lease you still hold, blocking the device until the TTL expires.
 
-## Reboot and shutdown
+### Reboot and shutdown
 
 A reboot destroys every agent's session, so it gets its own primitive:
 
@@ -236,8 +201,126 @@ python "$DROID" maintain -d 21503 --kind reboot --reason "kernel params" --wait 
 ```
 
 It closes the door first (new acquires get exit 6), asks holders to wrap up, and only acts once
-they have drained. If they do not drain in `--wait`, **nothing happens** and the door reopens.
-`--force` interrupts them; use it only for a wedged agent.
+they have drained. If they do not drain within `--wait`, **nothing happens** and the door reopens
+(exit 4) — a cancelled reboot is cheap, a reboot under a running tracer is not. `--force`
+interrupts holders; use it only for a wedged agent.
+
+`--hold` drains and leaves the door closed so you can perform the operation yourself, then
+`maintain --cancel --lease <id>` to reopen. Other kinds: `shutdown`, `recovery`, `bootloader`,
+`remount`, `wipe`, `custom` (with `--command`).
+
+### Recovering a wedged device
+
+```bash
+python "$DROID" list                    # FREE / STALE / <mode> / SHARED / CLOSED
+python "$DROID" status -d 21503         # --json gives {owner,readers,queue,maintenance}
+```
+
+`STALE` means the holder stopped heartbeating and the next `acquire` reclaims it automatically — no
+action needed. `steal --force` is for a holder that is **alive but stuck**; it interrupts them and
+is logged. Never edit files under the registry by hand: use `release` / `steal` / `gc` /
+`maintain --cancel`.
+
+## How it works
+
+### Two storage locations, one for each kind of truth
+
+The registry that decides *who holds what right now* lives **on the device**, so hosts cannot
+disagree about it. The host-side index — pool definitions and per-agent affinity — is ordinary
+per-user application state, in the platform's own location:
+
+| Platform | Path |
+|---|---|
+| Windows | `%LOCALAPPDATA%\multi-agent-droid-desk` |
+| Linux / macOS | `$XDG_STATE_HOME/multi-agent-droid-desk` (default `~/.local/state/...`) |
+
+It is deliberately **not** inside any one agent's config tree, because the index is meant to be
+shared by several agents that may come from different vendors. `MULTI_AGENT_DROID_DESK_STATE`
+overrides it when several hosts should point at one index. `desk.py env` prints both paths and
+where the state path came from.
+
+### Agent identity
+
+An agent needs a stable id, or the registry cannot tell "same agent, next call" from "someone
+else". Resolution order: `LEASE_AGENT` (explicit) → the host's session id (stable for the life of
+the session) → `cwd` + user. Set `LEASE_AGENT` in CI to something identifying — `ci-$CI_JOB_ID`,
+or `feat-login/$(git branch --show-current)` in a multi-worktree repo — so humans reading `list`
+know who to talk to.
+
+### Command reference
+
+17 subcommands. `desk.py --help` lists them; `desk.py <cmd> --help` documents each.
+
+| Command | Purpose |
+|---|---|
+| `env` | adb path, agent id, registry and state paths, devices |
+| `list` / `status` | occupancy and queue, for all devices or one |
+| `acquire` / `release` | take or return a device (by name or `--pool`) |
+| `run` | acquire → run a host command → release, leak-proof |
+| `heartbeat` | prove you are alive; `--extend` to raise the deadline |
+| `steal` / `cancel` | take over from a wedged holder / leave the queue |
+| `wait-online` | block until a device comes back, survives unplug and reboot |
+| `maintain` / `maintenance` | close the door, drain, then reboot / inspect a barrier |
+| `pool add\|list\|remove\|prune` | define and inspect any-of device groups |
+| `gc` / `log` / `watch` / `doctor` | housekeeping, event history, live dashboard, diagnostics |
+
+`run --json` prints exactly one summary object on stdout after the work finishes
+(`{ok, lease, device, held_sec, outcome, rc}`); the wrapped command's output goes to stderr so a
+parser never sees it. That `rc` also disambiguates "could not acquire" from "the command exited 4",
+which are otherwise both `4`.
+
+More recipes — heartbeat loops, multi-device fan-out, CI, troubleshooting decision tables — are in
+[`references/patterns.md`](multi-agent-droid-desk/references/patterns.md), which the skill loads on
+demand.
+
+## Development
+
+```bash
+python -m py_compile multi-agent-droid-desk/scripts/desk.py
+python multi-agent-droid-desk/scripts/desk.py doctor
+```
+
+`scripts/build_skillhub.py` is the single build entry point, used identically on your machine and
+in CI:
+
+```bash
+python scripts/build_skillhub.py --check-only    # validate only
+python scripts/build_skillhub.py                 # validate + write dist/multi-agent-droid-desk.zip
+python scripts/build_skillhub.py --tag v1.5.0    # also enforce tag == version
+```
+
+It refuses to build when the package would be rejected or would behave badly on upload:
+
+| Check | Why it matters |
+|---|---|
+| `display_name`, `description_zh`, `description_en`, `author` present | without them the listing falls back to the Latin slug and shows no localized blurb |
+| `description` is one line | SkillHub reads the frontmatter line by line; a folded block (`>-`) is stored as the literal string `>-` |
+| no `: ` in `description` | breaks strict YAML parsers even though the platform tolerates it |
+| `agent_created: true` present | without it `skill_manage` cannot edit the skill later |
+| versions agree | `SKILL.md`, `_skillhub_meta.json` and the git tag must match |
+| `source` is not `marketplace` | the app **deletes** installed dirs whose meta claims `marketplace` but lacks `installedAt` |
+| icon is square PNG, 256–2048 px | a small icon looks broken in the listing |
+| every bundled path in `SKILL.md` ships | dangling references break the agent at runtime |
+| `scripts/*.py` compiles | a syntax error ships silently otherwise |
+
+Then it re-opens the zip and verifies it the way the platform does — `SKILL.md` at a discoverable
+depth, a single top-level directory, no build noise, frontmatter intact — and prints the SHA-256.
+Builds are reproducible: the same commit produces a byte-identical zip.
+
+### Cutting a release
+
+```bash
+git tag v1.5.0
+git push origin v1.5.0
+```
+
+CI validates, builds, asserts reproducibility, smoke-tests `desk.py` from inside the zip, and
+attaches `multi-agent-droid-desk.zip` plus a `.sha256` to a GitHub Release. Download that zip and
+upload it in the SkillHub console as-is — **do not unzip it first, and do not re-zip the extracted
+folder**, or the required `multi-agent-droid-desk/SKILL.md` root layout is lost.
+
+See [CHANGELOG.md](CHANGELOG.md) for the version history and the reasoning behind naming and
+terminology decisions.
 
 ## Repository layout
 
@@ -252,11 +335,12 @@ multi-agent-droid-desk/
 │   └── multi-agent-droid-desk-icon-512.png   # the icon both READMEs show
 ├── dist/                            # build output (gitignored)
 ├── scripts/
-│   └── build_skillhub.py            # validate + build the uploadable zip
+│   ├── build_skillhub.py            # validate + build the uploadable zip
+│   └── rebuild_skill_cache.py       # regenerate the host skill-list cache
 ├── .github/workflows/build.yml      # CI: validate on PR, build on main, release on tag
 └── multi-agent-droid-desk/          # the skill package — this is what gets published
     ├── SKILL.md                     # frontmatter + agent-facing instructions
-    ├── _skillhub_meta.json          # marketplace metadata (zh/en descriptions, examples, tags)
+    ├── _skillhub_meta.json          # marketplace metadata (localized descriptions, examples, tags)
     ├── assets/icon.png              # 512x512 listing icon
     ├── references/patterns.md       # heartbeat loops, fan-out, CI, troubleshooting
     └── scripts/desk.py              # the implementation, stdlib only
@@ -266,56 +350,6 @@ The `multi-agent-droid-desk/` folder is the installable unit; everything outside
 scaffolding. Only that folder goes into the zip, and its name is the first level inside the
 archive.
 
-## Publishing
-
-`scripts/build_skillhub.py` is the single build entry point, used identically on your
-machine and in CI:
-
-```bash
-python scripts/build_skillhub.py --check-only    # validate only
-python scripts/build_skillhub.py                 # validate + write dist/multi-agent-droid-desk.zip
-python scripts/build_skillhub.py --tag v1.0.0    # also enforce tag == version
-```
-
-It refuses to build when the package would be rejected or would behave badly on upload:
-
-| Check | Why it matters |
-|---|---|
-| `description` is one line | SkillHub reads the frontmatter line by line; a folded block (`>-`) is stored as the literal string `>-` |
-| no `: ` in `description` | breaks strict YAML parsers even though the platform tolerates it |
-| `agent_created: true` present | without it `skill_manage` cannot edit the skill later |
-| versions agree | `SKILL.md`, `_skillhub_meta.json` and the git tag must match |
-| `source` is not `marketplace` | the app **deletes** installed dirs whose meta claims `marketplace` but lacks `installedAt` |
-| icon is square PNG, 256–2048 px | a small icon looks broken in the listing |
-| every bundled path in `SKILL.md` ships | dangling references break the agent at runtime |
-| `scripts/*.py` compiles | a syntax error ships silently otherwise |
-
-Then it re-opens the zip and verifies it the way the platform does — `SKILL.md` at a
-discoverable depth, a single top-level directory, no build noise, frontmatter intact — and
-prints the SHA-256. Builds are reproducible: the same commit produces a byte-identical zip.
-
-### Cutting a release
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-CI validates, builds, asserts reproducibility, smoke-tests `desk.py` from inside the zip, and
-attaches `multi-agent-droid-desk.zip` plus a `.sha256` to a GitHub Release. Download that zip and
-upload it in the SkillHub console as-is — **do not unzip it first, and do not re-zip the
-extracted folder**, or the required `multi-agent-droid-desk/SKILL.md` root layout is lost.
-
-## Development
-
-```bash
-python -m py_compile multi-agent-droid-desk/scripts/desk.py
-python multi-agent-droid-desk/scripts/desk.py doctor
-```
-
-Build the uploadable zip with `python scripts/build_skillhub.py` — see
-[Publishing](#publishing) for what it checks.
-
 ## License
 
-MIT — see [LICENSE](multi-agent-droid-desk/LICENSE).
+MIT — see [LICENSE](LICENSE).
