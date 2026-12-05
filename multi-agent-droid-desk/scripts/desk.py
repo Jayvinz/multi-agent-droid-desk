@@ -1657,8 +1657,9 @@ def cmd_heartbeat(args):
     # and silently extend a lease others were entitled to take.
     why = expired(rec, dev_sec)
     if why:
-        print("LOST: lease %s expired (%s). It is no longer yours; re-acquire."
-              % (rec.get("lease_id"), why), file=sys.stderr)
+        print("LOST: lease %s expired (%s). The device was released while you were away; "
+              "take it again with a new acquire." % (rec.get("lease_id"), why),
+              file=sys.stderr)
         log_event(s, "heartbeat-after-expiry", {
             "lease_id": rec.get("lease_id"), "agent": rec.get("agent"), "reason": why,
         })

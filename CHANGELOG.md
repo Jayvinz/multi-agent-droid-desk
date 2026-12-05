@@ -30,6 +30,13 @@ Device pools, plus the final name.
   maintenance gating; then `multi-droid-desk`, which read as multi-*device* — the wrong axis.
   Nothing had been published under either name, so this is not a migration, just the name the
   first release carries. Chinese name: **多 Agent 安卓工位**.
+- **Chinese terminology: 占用, not 租约.** The rename rejected `android-device-lease` precisely
+  because leasing is one mechanism, not the purpose — then the Chinese prose kept 租约 as its
+  leading noun, smuggled the old framing back in. Chinese text now says 占用 throughout
+  (取占用, 释放占用, 占用到期被回收, 占用登记簿), which is also what Android developers in China
+  already say and what the trigger words in the description use. 工位 now stays where it belongs:
+  the name and the opening metaphor. English keeps *lease*, because it is the precise technical
+  term that `lease_id` and `acquire`/`release` are built on.
 - Every user-visible identifier follows the name, with no aliases left behind: on-device registry
   `/data/local/tmp/.multi-agent-droid-desk`, environment variable `MULTI_AGENT_DROID_DESK`, script
   `scripts/desk.py`, package `dist/multi-agent-droid-desk.zip`.
