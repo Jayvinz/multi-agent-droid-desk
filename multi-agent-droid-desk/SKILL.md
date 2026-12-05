@@ -19,8 +19,13 @@ which is the whole reason this exists (not one agent needing a helper for its ow
 **droid** = Android devices; **desk** = the shared seat an agent occupies. A *lease* is only
 the mechanism — the receipt that says you are sitting at that desk right now.
 
-The registry path, the local mirror, and the `MULTI_AGENT_DROID_DESK` environment variable all
-carry the same name, so there is one spelling to remember and no legacy path to reason about.
+**Two storage locations, one for each kind of truth.** The registry that decides *who holds what
+right now* lives on the device, so hosts cannot disagree about it. The host-side index —
+pool definitions and per-agent affinity — is per-user application state in the platform's own
+location (`%LOCALAPPDATA%\multi-agent-droid-desk` on Windows, `$XDG_STATE_HOME/multi-agent-droid-desk`
+elsewhere), never inside one agent's config tree. `MULTI_AGENT_DROID_DESK_STATE` overrides it
+when several hosts should share one index. `desk.py env` prints both paths and where the state
+path came from.
 
 If you are looking for "run adb commands on my device", you do not need this. It costs a lease
 per operation and it exists to stop agents from stepping on each other. Skip it for single-agent

@@ -53,6 +53,16 @@ This skill puts a **lease registry on the device itself**
 (`/data/local/tmp/.multi-agent-droid-desk`), so every agent on every host that can `adb` in sees
 the same truth. No daemon, no database, no host-side lock files to drift out of sync.
 
+**Two storage locations, one for each kind of truth.** The registry that decides *who holds what
+right now* lives on the device, so hosts cannot disagree about it. The host-side index — pool
+definitions and per-agent affinity — is ordinary per-user application state, in the platform's
+own location: `%LOCALAPPDATA%\multi-agent-droid-desk` on Windows,
+`$XDG_STATE_HOME/multi-agent-droid-desk` (default `~/.local/state/...`) elsewhere. It is
+deliberately **not** inside any one agent's config tree, because the index is meant to be shared
+by several agents that may come from different vendors. `MULTI_AGENT_DROID_DESK_STATE` overrides
+it when several hosts should point at one index; `desk.py env` prints both paths and where the
+state path came from.
+
 ```
 $ python scripts/desk.py list
 127.0.0.1:21503          INTERACTIVE garen-5180           hb:2s      eta 5m         tap through checkout

@@ -51,7 +51,34 @@ from datetime import datetime
 # full skill name; there is no shorter alias and no legacy fallback, because
 # nothing has ever shipped to anyone else.
 REG_ROOT = "/data/local/tmp/.multi-agent-droid-desk"
-LOCAL_STATE = os.path.join(os.path.expanduser("~"), ".workbuddy", "multi-agent-droid-desk")
+
+
+def default_state_dir():
+    """Host-side index directory, following the OS convention rather than a
+    product's own config tree.
+
+    This deliberately does NOT live under one agent's private directory. The
+    whole point of the skill is that several agents - possibly from different
+    vendors - share the same devices, so an index only one of them can find is
+    an index the others will contradict. Pools and affinity are therefore
+    ordinary per-user application state.
+
+    Override with MULTI_AGENT_DROID_DESK_STATE when a shared location is wanted
+    (a CI cache, a synced folder, or a second host pointing at the same index).
+    """
+    override = (os.environ.get("MULTI_AGENT_DROID_DESK_STATE") or "").strip()
+    if override:
+        return os.path.abspath(os.path.expanduser(override))
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or os.path.join(
+            os.path.expanduser("~"), "AppData", "Local")
+    else:
+        base = os.environ.get("XDG_STATE_HOME") or os.path.join(
+            os.path.expanduser("~"), ".local", "state")
+    return os.path.join(base, "multi-agent-droid-desk")
+
+
+LOCAL_STATE = default_state_dir()
 
 #                  mode          class      default priority
 MODES = {
@@ -1170,6 +1197,8 @@ def release_record(serial, rec):
 
 def cmd_env(args):
     info = {"adb": find_adb(), "registry_root": REG_ROOT, "local_mirror": LOCAL_STATE,
+            "state_source": "MULTI_AGENT_DROID_DESK_STATE" if (
+                os.environ.get("MULTI_AGENT_DROID_DESK_STATE") or "").strip() else "default",
             "agent": agent_name(), "host": host_name(), "devices": list_devices()}
     if args.json:
         print(json.dumps(info, ensure_ascii=False))
@@ -1177,7 +1206,7 @@ def cmd_env(args):
     print("adb          : " + info["adb"])
     print("agent id     : " + info["agent"])
     print("registry     : %s  (on the device; shared by every agent that can reach it)" % REG_ROOT)
-    print("local mirror : %s" % LOCAL_STATE)
+    print("state dir    : %s  (%s)" % (LOCAL_STATE, info["state_source"]))
     print("devices      : %d" % len(info["devices"]))
     for d in info["devices"]:
         print("  %-24s %-8s %s" % (d["serial"], d["state"], d["model"]))
@@ -2207,7 +2236,7 @@ def cmd_doctor(args):
         else:
             print("%-24s %-9s OK" % (s, d["model"] or "?"))
     print("\nregistry : %s" % REG_ROOT)
-    print("mirror   : %s" % LOCAL_STATE)
+    print("state    : %s" % LOCAL_STATE)
     return 0 if bad == 0 else 1
 
 

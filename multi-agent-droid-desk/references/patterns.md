@@ -10,6 +10,7 @@ Any task that can outlive the TTL (150s default) needs a heartbeat. Run one in t
 while your main work proceeds.
 
 ```bash
+# Point this at wherever the skill is installed; MULTI_AGENT_DROID_DESK wins if set.
 LEASE="${MULTI_AGENT_DROID_DESK:-$HOME/.workbuddy/skills/multi-agent-droid-desk/scripts/desk.py}"
 LID=$(python "$LEASE" acquire --device 21503 --mode analysis --task "trace cold start" \
         --eta 900 --json | python -c 'import json,sys;print(json.load(sys.stdin)["lease_id"])')

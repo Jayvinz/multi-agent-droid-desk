@@ -36,8 +36,12 @@
 完整的三词串和它实际做的事，不是第一个词。搜「multi-agent」的人不会找到它；但那个有真实
 问题的人——多个 agent、一套安卓设备——读到这个名字就知道是它。
 
-设备端登记簿路径、本地镜像目录和 `MULTI_AGENT_DROID_DESK` 环境变量都叫同一个名字，
-只有一种拼法要记，也没有遗留路径要推理。
+**两处存放，各司其职。** 决定「现在谁占着这台设备」的登记簿放在设备上，主机之间没法对它有
+分歧；而 host 侧索引——池定义和 agent 亲和性记录——属于用户级应用状态，放在平台自己的位置
+（Windows 是 `%LOCALAPPDATA%\multi-agent-droid-desk`，其他系统是
+`$XDG_STATE_HOME/multi-agent-droid-desk`），**不放进任何单一 agent 的配置目录**。
+要让多台主机共用一份索引，用 `MULTI_AGENT_DROID_DESK_STATE` 覆盖。`desk.py env` 会打印
+两个路径，以及状态路径是从哪来的。
 
 这个 skill 把**租约登记簿放在设备本身上**（`/data/local/tmp/.multi-agent-droid-desk`），
 于是任何一个能用 `adb` 连进来的 agent，在任意主机上看到的都是同一份真相。

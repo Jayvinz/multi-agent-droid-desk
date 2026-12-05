@@ -31,9 +31,14 @@ Device pools, plus the final name.
   Nothing had been published under either name, so this is not a migration, just the name the
   first release carries. Chinese name: **多 Agent 安卓工位**.
 - Every user-visible identifier follows the name, with no aliases left behind: on-device registry
-  `/data/local/tmp/.multi-agent-droid-desk`, local mirror `~/.workbuddy/multi-agent-droid-desk`,
-  environment variable `MULTI_AGENT_DROID_DESK`, script `scripts/desk.py`, package
-  `dist/multi-agent-droid-desk.zip`.
+  `/data/local/tmp/.multi-agent-droid-desk`, environment variable `MULTI_AGENT_DROID_DESK`, script
+  `scripts/desk.py`, package `dist/multi-agent-droid-desk.zip`.
+- Host-side state (pool definitions, per-agent affinity) moved out of any single agent's private
+  directory. It used to live under `~/.workbuddy/`, which is one vendor's config tree — the wrong
+  home for an index that several agents, possibly from different vendors, are supposed to share.
+  It now follows the platform convention: `%LOCALAPPDATA%\multi-agent-droid-desk` on Windows,
+  `$XDG_STATE_HOME/multi-agent-droid-desk` (default `~/.local/state/...`) elsewhere. Set
+  `MULTI_AGENT_DROID_DESK_STATE` to point several hosts at one shared index.
 - Agent identity is now stable across commands. It was `user-pid`, and the pid changes on every
   invocation, so "the same agent" was not representable and affinity could not work. It now uses
   an explicit `LEASE_AGENT`, else the host session id, else user plus working directory. Short
