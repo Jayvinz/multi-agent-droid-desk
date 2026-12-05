@@ -4,6 +4,33 @@ All notable changes to this skill are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-05
+
+### Changed
+
+- **Display name is `Multi-Agent Android Desk`.** The product name was `Multi-Agent Droid Desk`,
+  and "droid" only half-does the job: it is a synonym for Android, not the word people type into a
+  search box when they want a tool that manages Android devices across agents. The display name,
+  both README titles, the install prompt and the marketplace card now say Android outright.
+
+### Identifier names deliberately unchanged
+
+The rename stops at the display name. These still say `droid`:
+
+| Thing | Why it stays |
+|---|---|
+| package slug `multi-agent-droid-desk` | it is the install directory name; renaming it orphans every existing install |
+| `/data/local/tmp/.multi-agent-droid-desk` | the on-device registry; renaming it makes two agents on the same phone blind to each other's leases |
+| `%LOCALAPPDATA%\multi-agent-droid-desk`, `$XDG_STATE_HOME/...` | the host-side index holding pools and affinity |
+| `MULTI_AGENT_DROID_DESK_STATE` | an environment variable people already have in their shell profiles and CI configs |
+| the GitHub repository and the zip | release continuity; the old clone URL keeps resolving |
+
+A half-renamed identifier is worse than either extreme: agents that resolve different registry
+paths do not block each other, and neither of them reports an error — they just quietly stop
+seeing the same truth, which is the exact failure this skill exists to prevent.
+
+---
+
 ## [1.5.1] - 2026-12-05
 
 ### Changed

@@ -130,7 +130,7 @@ def check_skill_md():
                         % len(body.split()))
 
     # The card title is one name, not one per language: the project is named
-    # "Multi-Agent Droid Desk" everywhere, so display_name carries it and there
+    # "Multi-Agent Android Desk" everywhere, so display_name carries it and there
     # is no separate localized alias. Missing it is not fatal (the platform
     # falls back to `name`), but a Latin slug in the card is a bad first
     # impression, so treat it as required.

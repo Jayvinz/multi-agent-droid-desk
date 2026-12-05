@@ -1,6 +1,6 @@
-# Multi-Agent Droid Desk
+# Multi-Agent Android Desk
 
-<img src="assets/multi-agent-droid-desk-icon-512.png" width="96" alt="Multi-Agent Droid Desk icon">
+<img src="assets/multi-agent-droid-desk-icon-512.png" width="96" alt="Multi-Agent Android Desk icon">
 
 An AI-agent skill that arbitrates Android devices among several agents working over `adb` — a
 desk per device, an occupancy per turn.
@@ -56,7 +56,7 @@ for work that never touches a device: gradle, git, editing source.
 Copy the block below and paste it to your agent. It is agent-agnostic — it only asks the agent to
 clone, copy, and confirm:
 
-> Please install the Multi-Agent Droid Desk skill for me: clone the repository
+> Please install the Multi-Agent Android Desk skill for me: clone the repository
 > https://github.com/Jayvinz/multi-agent-droid-desk and copy the `skills/multi-agent-droid-desk/`
 > folder into the directory where this agent loads user-level `SKILL.md`-format skills (create
 > parent directories if missing). When done, confirm that SKILL.md exists at the installed path and
@@ -65,7 +65,7 @@ clone, copy, and confirm:
 ### GUI install (WorkBuddy)
 
 1. Click **Experts · Skills · Connectors** in the left sidebar, then open the **Skills** tab.
-2. Search for **Multi-Agent Droid Desk**.
+2. Search for **Multi-Agent Android Desk**.
 3. Install the entry, then run the verification below.
 
 ### Manual install
@@ -288,7 +288,7 @@ in CI:
 ```bash
 python scripts/build_skillhub.py --check-only    # validate only
 python scripts/build_skillhub.py                 # validate + write dist/multi-agent-droid-desk.zip
-python scripts/build_skillhub.py --tag v1.5.1    # also enforce tag == version
+python scripts/build_skillhub.py --tag v1.6.0    # also enforce tag == version
 ```
 
 It refuses to build when the package would be rejected or would behave badly on upload:
@@ -312,8 +312,8 @@ Builds are reproducible: the same commit produces a byte-identical zip.
 ### Cutting a release
 
 ```bash
-git tag v1.5.1
-git push origin v1.5.1
+git tag v1.6.0
+git push origin v1.6.0
 ```
 
 CI validates, builds, asserts reproducibility, smoke-tests `desk.py` from inside the zip, and

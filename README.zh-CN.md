@@ -1,6 +1,6 @@
-# Multi-Agent Droid Desk
+# Multi-Agent Android Desk
 
-<img src="assets/multi-agent-droid-desk-icon-512.png" width="96" alt="Multi-Agent Droid Desk 图标">
+<img src="assets/multi-agent-droid-desk-icon-512.png" width="96" alt="Multi-Agent Android Desk 图标">
 
 一个给 AI Agent 用的技能：多个 agent 通过 `adb` 抢同一批 Android 设备时，它来定先后——
 一台设备一个工位，一次一份占用。
@@ -54,7 +54,7 @@ $ desk.py list
 
 复制下面这段话，粘贴给你的 agent。这段话与具体 agent 无关，只要求它克隆、复制、确认：
 
-> 请帮我安装 Multi-Agent Droid Desk 技能：克隆仓库
+> 请帮我安装 Multi-Agent Android Desk 技能：克隆仓库
 > https://github.com/Jayvinz/multi-agent-droid-desk ，把其中的 `skills/multi-agent-droid-desk/`
 > 目录整个复制到本 Agent 加载用户级 `SKILL.md` 技能的目录（父目录不存在就创建）。
 > 完成后确认安装路径下 SKILL.md 存在，并把路径告诉我。
@@ -62,7 +62,7 @@ $ desk.py list
 ### GUI 安装（WorkBuddy）
 
 1. 点击左侧栏的「专家·技能·连接器」，切换到「技能」标签。
-2. 搜索 **Multi-Agent Droid Desk**。
+2. 搜索 **Multi-Agent Android Desk**。
 3. 点进去安装，然后执行下面的验证。
 
 ### 手动安装
@@ -272,7 +272,7 @@ python skills/multi-agent-droid-desk/scripts/desk.py doctor
 ```bash
 python scripts/build_skillhub.py --check-only    # 只校验
 python scripts/build_skillhub.py                 # 校验 + 生成 dist/multi-agent-droid-desk.zip
-python scripts/build_skillhub.py --tag v1.5.1    # 同时强制 tag 与版本号一致
+python scripts/build_skillhub.py --tag v1.6.0    # 同时强制 tag 与版本号一致
 ```
 
 会被拒绝构建的情况，都是「上架会被打回」或「装上去会出问题」的：
@@ -295,8 +295,8 @@ python scripts/build_skillhub.py --tag v1.5.1    # 同时强制 tag 与版本号
 ### 发版
 
 ```bash
-git tag v1.5.1
-git push origin v1.5.1
+git tag v1.6.0
+git push origin v1.6.0
 ```
 
 CI 会校验、构建、断言可复现、从 zip 内冒烟测试 `desk.py`，然后把

@@ -1,10 +1,10 @@
 ---
 name: multi-agent-droid-desk
-display_name: Multi-Agent Droid Desk
+display_name: Multi-Agent Android Desk
 description: Coordinate multiple agents that share Android devices over adb, using a lease registry kept on the device itself, and assign devices from a pool when any of several will do - take a free one, keep the same device for the same agent across tasks, and queue only when every member is taken. Use before touching a device at all, including adb install/push/pull, logcat or dumpsys loops, screencap, UI automation, appium, uiautomator, frida tracing, force-stop, settings and permission changes, plus reboot, shutdown, remount, and wipe. Take the lease even when only one agent is working - a skipped lease blocks nobody, and one costs a single short line. Trigger on 设备被占用, 排队用设备, 独占设备, 谁在用这台设备, 哪台设备空着, 分配一台设备, 指定设备, 重启设备, device lease, device pool, which device is free. Skip only for host-only work such as gradle, git, or editing source.
 description_zh: 开发期多个 agent 共用 Android 设备时的秩序层：设备端登记簿、排他占用、心跳保活、按池分配与跨池排队、崩溃自动回收、重启前的全局闸门。占用一台、排队等空闲、保留同一台给同一个 agent，都在一次命令里。
 description_en: Ordering layer for several agents sharing Android devices during development - on-device registry, exclusive occupancy, heartbeat keepalive, pool-based assignment with cross-pool queueing, crash reclaim, and a maintenance barrier before reboots.
-version: 1.5.1
+version: 1.6.0
 author: "Jayvinz"
 license: MIT
 tags:
@@ -16,7 +16,7 @@ tags:
 agent_created: true
 ---
 
-# Multi-Agent Droid Desk
+# Multi-Agent Android Desk
 
 Think of each Android device as a **desk** — one seat, first come first served. Several agents
 share those desks. Without arbitration: half-installed APKs, screenshots of the wrong screen,
@@ -26,8 +26,14 @@ adb in sees the same truth. Mutual exclusion is `mkdir` (atomic create-if-new).
 
 **What the name means.** Every part is load-bearing: **multi-agent** = several agents contending,
 which is the whole reason this exists (not one agent needing a helper for its own phone);
-**droid** = Android devices; **desk** = the shared seat an agent occupies. A *lease* is only
-the mechanism — the receipt that says you are sitting at that desk right now.
+**Android** = the devices being shared, stated plainly so the skill is findable by what it manages;
+**desk** = the shared seat an agent occupies. A *lease* is only the mechanism — the receipt that
+says you are sitting at that desk right now.
+
+The package slug stays `multi-agent-droid-desk`, and so do the registry path, the state directory
+and `MULTI_AGENT_DROID_DESK_STATE`. Those are identifiers other machines and running leases already
+refer to; renaming them would strand existing installs for no gain. "Droid" is still Android, it
+just is not in the display name anymore.
 
 **Two storage locations, one for each kind of truth.** The registry that decides *who holds what
 right now* lives on the device, so hosts cannot disagree about it. The host-side index —
